@@ -24,6 +24,7 @@ import { BajujuChatPhoto, BajujuChatPhotoButton } from '../../src/components/cha
 import { useBajujuMessageReactions } from '../../src/hooks/useBajujuMessageReactions';
 import { BajujuReactionChips, BajujuReactionPicker } from '../../src/components/chat/BajujuMessageReactions';
 import { CHAT_PHOTO_PLACEHOLDER, chatPhotoCaption } from '../../src/lib/bajujuChatPhotos';
+import { effectiveAdminAsync } from '../../src/lib/adminViewMode';
 
 type ChatMessage = {
   id: string;
@@ -118,7 +119,7 @@ export default function AdminPrivateChatScreen() {
         .maybeSingle();
       if (myProfileResult.error) throw myProfileResult.error;
 
-      const admin = myProfileResult.data?.is_admin === true && myProfileResult.data?.is_deleted !== true;
+      const admin = await effectiveAdminAsync(myProfileResult.data?.is_admin === true && myProfileResult.data?.is_deleted !== true);
       setIsAdmin(admin);
 
       let resolvedTargetUserId = admin && requestedUserId ? requestedUserId : userId;

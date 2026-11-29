@@ -11,6 +11,7 @@ import { groupErrorMessage, loadMyGroupRole, saveGroupColors } from '../../src/l
 import { supabase } from '../../src/lib/supabase';
 import { BAJUJU_COLORS, BAJUJU_FONTS } from '../../src/theme/bajujuTheme';
 import { needsOutline, normalizeHexColor, resolveGroupTheme } from '../../src/utils/groupColors';
+import { effectiveAdminAsync } from '../../src/lib/adminViewMode';
 
 export default function GroupColorsScreen() {
   const params = useLocalSearchParams<{ id?: string }>();
@@ -38,7 +39,7 @@ export default function GroupColorsScreen() {
         setGroup(groupResult.data);
         setPrimary(normalizeHexColor(groupResult.data?.color_primary));
         setSecondary(normalizeHexColor(groupResult.data?.color_secondary));
-        setAllowed(profileResult.data?.is_admin === true || role === 'owner' || role === 'admin');
+        setAllowed((await effectiveAdminAsync(profileResult.data?.is_admin === true)) || role === 'owner' || role === 'admin');
       } catch (error) {
         console.log('Errore colori gruppo:', error);
         Alert.alert('Colori del gruppo', groupErrorMessage(error, 'Non sono riuscito a caricare il gruppo.'));

@@ -2,6 +2,7 @@ import { router, useFocusEffect } from 'expo-router';
 import React, { useCallback, useState } from 'react';
 import { Image, Pressable, StyleSheet, StyleProp, ViewStyle } from 'react-native';
 
+import { useAdminViewingAsUser } from '../../lib/adminViewMode';
 import { supabase } from '../../lib/supabase';
 import { BAJUJU_COLORS } from '../../theme/bajujuTheme';
 import { BajujuIcon } from '../icons/BajujuIcon';
@@ -52,7 +53,10 @@ type BajujuProfileButtonProps = {
 export function BajujuProfileButton({ size = 42, style }: BajujuProfileButtonProps) {
   const [photoUrl, setPhotoUrl] = useState(cachedPhotoUrl);
   const [signedIn, setSignedIn] = useState(cachedSignedIn);
-  const [isAdmin, setIsAdmin] = useState(cachedIsAdmin);
+  const [realIsAdmin, setIsAdmin] = useState(cachedIsAdmin);
+  // Admin che guarda l'app "da utente": niente cerchio oro.
+  const viewingAsUser = useAdminViewingAsUser();
+  const isAdmin = realIsAdmin && !viewingAsUser;
 
   // Si ricarica a ogni ritorno sulla schermata, così una foto cambiata nel Profilo si vede subito.
   useFocusEffect(

@@ -25,6 +25,7 @@ import { KeyboardAwareScrollView } from '../../src/components/KeyboardAwareScrol
 import { BajujuProfileButton } from '../../src/components/navigation/BajujuProfileButton';
 import { BajujuActionBar, BajujuButton } from '../../src/components/BajujuActionBar';
 import { BajujuBackButton } from '../../src/components/navigation/BajujuBackButton';
+import { effectiveAdminAsync } from '../../src/lib/adminViewMode';
 
 type ActivityRow = {
   id: string;
@@ -151,10 +152,11 @@ export default function EditExperienceScreen() {
         .eq('id', userId)
         .maybeSingle();
 
-      const isAdmin =
+      const isAdmin = await effectiveAdminAsync(
         !profileResult.error &&
         profileResult.data?.is_admin === true &&
-        profileResult.data?.is_deleted !== true;
+        profileResult.data?.is_deleted !== true
+      );
 
       const result = await supabase
         .from('activities')

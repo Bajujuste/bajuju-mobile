@@ -31,6 +31,8 @@ import { PROMO_GOLD, PROMO_LABEL } from '../../lib/promotedEvents';
 
 const bajujuLogo = require('../../../assets/brand/bajuju-logo.png');
 const discountsImage = require('../../../assets/images/sconti-panda.jpg');
+// Sezione Sconti nascosta per ora (stefano, 29/11): rimettere true per farla ricomparire in Home.
+const SHOW_DISCOUNTS = false;
 
 const COLORS = {
   background: '#FFF7FB',
@@ -290,6 +292,8 @@ export function BajujuHomeView({
             </>
           ) : null}
 
+          {SHOW_DISCOUNTS ? (
+          <>
           {/* Sconti: scheda quadrata come un evento premium, panda che fa shopping + tastone "Sconti". */}
           <Pressable
             accessibilityRole="button"
@@ -302,6 +306,8 @@ export function BajujuHomeView({
               <Text style={styles.discountButtonText}>Sconti</Text>
             </View>
           </Pressable>
+          </>
+          ) : null}
 
           <Pressable
             accessibilityRole="button"

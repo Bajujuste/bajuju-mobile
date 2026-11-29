@@ -52,6 +52,7 @@ import { BajujuCancelEventModal } from '../../src/components/experiences/BajujuC
 import { BajujuWalkTogetherCard } from '../../src/components/experiences/BajujuWalkTogetherCard';
 import { BajujuRemoveParticipantModal } from '../../src/components/experiences/BajujuRemoveParticipantModal';
 import { ADMIN_AS_BAJUJU_HINT, sendChatAsBajuju } from '../../src/utils/sendChatAsBajuju';
+import { effectiveAdminAsync } from '../../src/lib/adminViewMode';
 
 const bajujuLogo = require('../../assets/brand/bajuju-logo.png');
 
@@ -625,10 +626,11 @@ export default function ExperienceDetailScreen() {
         .eq('id', userId)
         .maybeSingle();
 
-      userIsAdmin =
+      userIsAdmin = await effectiveAdminAsync(
         !profileResult.error &&
         profileResult.data?.is_admin === true &&
-        profileResult.data?.is_deleted !== true;
+        profileResult.data?.is_deleted !== true
+      );
       setIsCurrentUserAdmin(userIsAdmin);
     } else {
       setIsCurrentUserAdmin(false);

@@ -34,6 +34,7 @@ import { EventCardImage } from '../../src/components/events/EventCardImage';
 import { experienceDateLabel } from '../../src/utils/experienceDateLabel';
 import { getExperienceCategoryIcon, normalizeExperienceCategory } from '../../src/constants/experienceCategories';
 import { BajujuPhotoViewer } from '../../src/components/chat/BajujuPhotoViewer';
+import { effectiveAdminAsync } from '../../src/lib/adminViewMode';
 
 const bajujuLogo = require('../../assets/brand/bajuju-logo.png');
 
@@ -208,12 +209,12 @@ export default function UserProfileScreen() {
         ? await supabase.rpc('bajuju_main_admin_id' as any)
         : { data: null, error: null };
       setViewerIsOfficialAdmin(
-        Boolean(authUserId && !mainAdminResult.error && mainAdminResult.data === authUserId)
+        await effectiveAdminAsync(Boolean(authUserId && !mainAdminResult.error && mainAdminResult.data === authUserId))
       );
       const viewerResult = authUserId
         ? await supabase.from('profiles').select('is_admin').eq('id', authUserId).maybeSingle()
         : { data: null };
-      setViewerIsAdmin((viewerResult.data as LooseRow | null)?.is_admin === true);
+      setViewerIsAdmin(await effectiveAdminAsync((viewerResult.data as LooseRow | null)?.is_admin === true));
 
       if (authUserId && userId && authUserId !== userId) {
         const blockResult = await supabase

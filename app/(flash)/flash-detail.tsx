@@ -12,6 +12,7 @@ import { CHAT_PHOTO_PLACEHOLDER, chatPhotoCaption } from '../../src/lib/bajujuCh
 import { useBajujuAuthorProfiles } from '../../src/hooks/useBajujuAuthorProfiles';
 import { useBajujuMessageReactions } from '../../src/hooks/useBajujuMessageReactions';
 import { BajujuReactionChips, BajujuReactionPicker } from '../../src/components/chat/BajujuMessageReactions';
+import { effectiveAdmin } from '../../src/lib/adminViewMode';
 
 type LooseRow = Record<string, any>;
 
@@ -304,7 +305,7 @@ export default function FlashDetailScreen() {
   );
 
   // Gli admin leggono e scrivono in tutte le chat; dove non partecipano scrivono come "Bajuju".
-  const isCurrentUserAdmin = Boolean(currentUserId && adminIds.has(String(currentUserId)));
+  const isCurrentUserAdmin = effectiveAdmin(Boolean(currentUserId && adminIds.has(String(currentUserId))));
   const writesAsBajuju = isCurrentUserAdmin && !isOrganizer && !isParticipant;
   const canUseChat = isOrganizer || isParticipant || isCurrentUserAdmin;
 

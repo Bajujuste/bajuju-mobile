@@ -1,4 +1,5 @@
 import { supabase } from './supabase';
+import { effectiveAdmin, effectiveAdminAsync } from './adminViewMode';
 
 // "Chiedi a Bajuju": tutti gli admin attivi leggono e rispondono ai messaggi degli utenti.
 export async function isActiveAdmin(userId: string) {
@@ -8,7 +9,8 @@ export async function isActiveAdmin(userId: string) {
     .select('is_admin,is_deleted')
     .eq('id', userId)
     .maybeSingle();
-  return !result.error && result.data?.is_admin === true && result.data?.is_deleted !== true;
+  // Admin che ha scelto "Utente" nel profilo: l'app lo tratta come un iscritto normale.
+  return effectiveAdminAsync(!result.error && result.data?.is_admin === true && result.data?.is_deleted !== true);
 }
 
 // Messaggi degli utenti non ancora letti da nessun admin (esclude le risposte degli admin).

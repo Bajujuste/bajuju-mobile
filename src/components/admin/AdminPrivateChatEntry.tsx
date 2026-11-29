@@ -3,6 +3,7 @@ import { router, useGlobalSearchParams, usePathname } from 'expo-router';
 import React, { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
 
+import { useAdminViewingAsUser } from '../../lib/adminViewMode';
 import { countSupportUnreadForAdmins, isActiveAdmin } from '../../lib/bajujuSupport';
 import { supabase } from '../../lib/supabase';
 import { BAJUJU_COLORS, BAJUJU_FONTS, BAJUJU_SHADOW } from '../../theme/bajujuTheme';
@@ -39,6 +40,8 @@ export function ProfileAdminChatRow({ rowStyle, iconColor, labelStyle, chevronCo
 }) {
   const [unread, setUnread] = useState(0);
   const [isAdmin, setIsAdmin] = useState(false);
+  // Si ricalcola quando l'admin cambia "Utente / Admin" nel profilo.
+  const viewingAsUser = useAdminViewingAsUser();
 
   useEffect(() => {
     let active = true;
@@ -61,7 +64,7 @@ export function ProfileAdminChatRow({ rowStyle, iconColor, labelStyle, chevronCo
     return () => {
       active = false;
     };
-  }, []);
+  }, [viewingAsUser]);
 
   return (
     <Pressable

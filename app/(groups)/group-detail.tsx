@@ -59,6 +59,7 @@ import { BAJUJU_COLORS, BAJUJU_FONTS } from '../../src/theme/bajujuTheme';
 import { shareBajujuGroup } from '../../src/utils/shareBajuju';
 import { KeyboardAwareScrollView } from '../../src/components/KeyboardAwareScrollView';
 import { needsOutline, resolveGroupTheme } from '../../src/utils/groupColors';
+import { effectiveAdminAsync } from '../../src/lib/adminViewMode';
 
 type GroupTab = 'board' | 'events' | 'chat' | 'members' | 'photos';
 
@@ -181,7 +182,8 @@ export default function GroupDetailScreen() {
       }
       if (groupResult.error) throw groupResult.error;
       if (profileResult.error) throw profileResult.error;
-      setIsAdmin(profileResult.data?.is_admin === true);
+      const viewerIsAdmin = await effectiveAdminAsync(profileResult.data?.is_admin === true);
+      setIsAdmin(viewerIsAdmin);
       setMyName(String(profileResult.data?.nickname || ''));
       setMyAvatar(String(profileResult.data?.avatar_url || '').trim());
 
@@ -206,7 +208,7 @@ export default function GroupDetailScreen() {
         : null;
       setMyRole(role);
       const canManageJoinRequests = Boolean(
-        userId && (role === 'owner' || role === 'admin' || ownerId === userId || profileResult.data?.is_admin === true)
+        userId && (role === 'owner' || role === 'admin' || ownerId === userId || viewerIsAdmin)
       );
       const [currentJoinState, pendingJoinRequests] = await Promise.all([
         userId ? loadBajujuGroupJoinState(groupId) : Promise.resolve('none' as GroupJoinState),

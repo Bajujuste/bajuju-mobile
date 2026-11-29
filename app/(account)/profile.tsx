@@ -19,6 +19,7 @@ import {
     View,
 } from 'react-native';
 import { ProfileAdminChatRow } from '../../src/components/admin/AdminPrivateChatEntry';
+import { setAdminViewingAsUser, useAdminViewingAsUser } from '../../src/lib/adminViewMode';
 import { loadBajujuLocation, LOCATION_COLOR, LOCATION_COLOR_SOFT } from '../../src/lib/bajujuLocations';
 import { tidyCityName } from '../../src/utils/cityName';
 import { supabase } from '../../src/lib/supabase';
@@ -440,7 +441,10 @@ export default function ProfileScreen() {
 
   const cleanUserEmail = (user?.email || '').trim().toLowerCase();
   const isCreatorApp = cleanUserEmail === BAJUJU_CREATOR_EMAIL;
-  const isAdminOrCreator = isAdmin || isCreatorApp;
+  // Admin vero (serve per mostrare l'interruttore anche quando sta guardando da utente).
+  const isRealAdminOrCreator = isAdmin || isCreatorApp;
+  const viewingAsUser = useAdminViewingAsUser();
+  const isAdminOrCreator = isRealAdminOrCreator && !viewingAsUser;
 
   const [profileName, setProfileName] = useState('');
   const [province, setProvince] = useState('');
@@ -1545,6 +1549,42 @@ export default function ProfileScreen() {
         </Pressable>
       )}
 
+      {isRealAdminOrCreator ? (
+        <View style={styles.viewModeCard}>
+          <Text style={styles.viewModeTitle}>Vedi Bajuju come</Text>
+          <View style={styles.viewModeSwitch}>
+            {([
+              { key: 'user', label: 'Utente', asUser: true },
+              { key: 'admin', label: 'Admin', asUser: false },
+            ] as const).map((option) => {
+              const selected = viewingAsUser === option.asUser;
+              return (
+                <Pressable
+                  key={option.key}
+                  style={({ pressed }) => [
+                    styles.viewModeOption,
+                    selected && styles.viewModeOptionSelected,
+                    pressed && styles.rowPressed,
+                  ]}
+                  onPress={() => { void setAdminViewingAsUser(option.asUser); }}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected }}
+                >
+                  <Text style={[styles.viewModeOptionText, selected && styles.viewModeOptionTextSelected]}>
+                    {option.label}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+          <Text style={styles.viewModeHint}>
+            {viewingAsUser
+              ? 'Vedi l’app come un iscritto normale: le funzioni da admin sono nascoste.'
+              : 'Vedi tutte le funzioni da admin.'}
+          </Text>
+        </View>
+      ) : null}
+
       {isAdminOrCreator ? (
         <Pressable
           style={({ pressed }) => [styles.adminRow, pressed && styles.rowPressed]}
@@ -1973,6 +2013,47 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
+  },
+  viewModeCard: {
+    padding: 14,
+    borderRadius: 18,
+    backgroundColor: '#3A1029',
+    gap: 10,
+  },
+  viewModeTitle: {
+    color: '#ffffff',
+    fontFamily: BAJUJU_FONTS.semiBold,
+    fontSize: 16,
+  },
+  viewModeSwitch: {
+    flexDirection: 'row',
+    padding: 4,
+    borderRadius: 999,
+    backgroundColor: 'rgba(255,255,255,0.12)',
+  },
+  viewModeOption: {
+    flex: 1,
+    minHeight: 40,
+    borderRadius: 999,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  viewModeOptionSelected: {
+    backgroundColor: '#FFB8DA',
+  },
+  viewModeOptionText: {
+    color: '#ffffff',
+    fontFamily: BAJUJU_FONTS.semiBold,
+    fontSize: 15,
+  },
+  viewModeOptionTextSelected: {
+    color: '#3A1029',
+  },
+  viewModeHint: {
+    color: '#FFD6EA',
+    fontFamily: BAJUJU_FONTS.regular,
+    fontSize: 13,
+    lineHeight: 18,
   },
   adminRowText: {
     flex: 1,

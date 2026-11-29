@@ -19,6 +19,7 @@ import { BajujuProfileButton } from '../../src/components/navigation/BajujuProfi
 import { type BajujuDiscount, loadBajujuDiscounts, openDiscountInMaps } from '../../src/lib/bajujuDiscounts';
 import { supabase } from '../../src/lib/supabase';
 import { BAJUJU_COLORS, BAJUJU_FONTS, BAJUJU_SHADOW } from '../../src/theme/bajujuTheme';
+import { effectiveAdminAsync } from '../../src/lib/adminViewMode';
 
 function normalize(value: string) {
   return value
@@ -43,7 +44,7 @@ export default function DiscountsScreen() {
         try {
           const [list, admin] = await Promise.all([
             loadBajujuDiscounts(),
-            supabase.rpc('is_current_user_admin' as any).then((result) => !result.error && result.data === true, () => false),
+            supabase.rpc('is_current_user_admin' as any).then((result) => effectiveAdminAsync(!result.error && result.data === true), () => false),
           ]);
           if (!active) return;
           setDiscounts(list);

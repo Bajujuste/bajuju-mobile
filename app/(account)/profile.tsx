@@ -476,16 +476,19 @@ export default function ProfileScreen() {
   const shouldShowProfilePhoto = Boolean(photoUrl) && !photoLoadError;
   const profileCompletion = useMemo(() => getProfileCompletion(profile), [profile]);
   const profileComplete = profileCompletion.complete;
-  const preciseAgeRequired = profileCompletion.missing.includes('età');
+  // Avviso "vecchie fasce d'età" solo per chi aveva già tutto il resto (non per i nuovi iscritti).
+  const preciseAgeRequired =
+    profileCompletion.missing.length === 1 && profileCompletion.missing[0] === 'età';
+  const imageBlockOffsetY = useRef(0);
 
   // Cosa manca ancora, calcolato da quello che l'utente ha scritto (anche se non ancora salvato).
   const missingNow = useMemo(() => {
     const missing: string[] = [];
     const numericAge = Number(ageRange.trim());
-    if (!photoUrl) missing.push('la foto');
     if (!homeCity.trim()) missing.push('di dove sei');
     if (!Number.isInteger(numericAge) || numericAge < 18 || numericAge > 80) missing.push('l’età');
     if (!GENDER_OPTIONS.some((option) => option.value === gender)) missing.push('il genere');
+    if (!photoUrl) missing.push('l’immagine profilo');
     return missing;
   }, [ageRange, gender, homeCity, photoUrl]);
 
@@ -907,7 +910,7 @@ export default function ProfileScreen() {
 
   const uploadProfilePhoto = useCallback(async () => {
     if (!user) {
-      Alert.alert('Accesso richiesto', 'Devi fare login per caricare la foto profilo.');
+      Alert.alert('Accesso richiesto', 'Devi fare login per caricare l’immagine profilo.');
       return;
     }
 
@@ -915,7 +918,7 @@ export default function ProfileScreen() {
       const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
 
       if (!permission.granted) {
-        Alert.alert('Permesso necessario', 'Per scegliere la foto profilo devi autorizzare l’accesso alle immagini.');
+        Alert.alert('Permesso necessario', 'Per scegliere l’immagine profilo devi autorizzare l’accesso alle immagini.');
         return;
       }
 
@@ -985,7 +988,7 @@ export default function ProfileScreen() {
       }
 
       setPhotoLoadError(false);
-      Alert.alert('Foto aggiornata', 'La foto profilo è stata caricata correttamente.');
+      Alert.alert('Immagine aggiornata', 'L’immagine profilo è stata caricata correttamente.');
       await loadAll();
     } catch (error: unknown) {
       console.log('Errore salvataggio profilo:', error);
@@ -995,7 +998,7 @@ export default function ProfileScreen() {
           ? error.message
           : 'Non sono riuscito a caricare la foto. Controlla che in Supabase esista il bucket Storage chiamato avatars.';
 
-      Alert.alert('Errore foto profilo', message);
+      Alert.alert('Errore immagine profilo', message);
     } finally {
       setUploadingPhoto(false);
     }
@@ -1011,11 +1014,6 @@ export default function ProfileScreen() {
 
     if (cleanProfileName.length < 3) {
       Alert.alert('Nome non valido', 'Il nome utente deve contenere almeno 3 caratteri.');
-      return;
-    }
-
-    if (!photoUrl) {
-      Alert.alert('Foto obbligatoria', 'Per usare Bajuju devi caricare una foto profilo reale.');
       return;
     }
 
@@ -1158,6 +1156,17 @@ export default function ProfileScreen() {
 
       await AsyncStorage.removeItem(`${PROFILE_DRAFT_KEY}:${user.id}`).catch(() => {});
       await loadAll();
+
+      // Città, età e genere sono salvati anche senza immagine: manca solo quella.
+      if (!photoUrl) {
+        scrollRef.current?.scrollTo({ y: Math.max(0, imageBlockOffsetY.current - 12), animated: true });
+        Alert.alert(
+          'Manca solo l’immagine profilo',
+          'I tuoi dati sono salvati. Carica un’immagine profilo per entrare in Bajuju.'
+        );
+        return;
+      }
+
       router.replace('/home');
     } catch (error: unknown) {
       console.log('Errore salvataggio profilo:', error);
@@ -1419,6 +1428,8 @@ export default function ProfileScreen() {
         <Text style={styles.completeFirstText}>Completa prima il profilo per tornare alla home.</Text>
       ) : null}
 
+      {profileComplete ? (
+      <>
       <View style={styles.profileHeroCard}>
         <View style={styles.profileHeroTop}>
           <View>
@@ -1478,14 +1489,14 @@ export default function ProfileScreen() {
         {!photoUrl ? (
           <Pressable style={styles.photoButton} onPress={uploadProfilePhoto} disabled={uploadingPhoto}>
             <Text style={styles.photoButtonText}>
-              {uploadingPhoto ? 'Caricamento foto...' : 'Carica foto obbligatoria'}
+              {uploadingPhoto ? 'Caricamento...' : 'Carica immagine profilo'}
             </Text>
           </Pressable>
         ) : null}
 
         {!photoUrl ? (
           <Text style={styles.photoRequiredText}>
-            La foto profilo è obbligatoria per completare il profilo Bajuju.
+            L’immagine profilo è obbligatoria per completare il profilo Bajuju.
           </Text>
         ) : null}
 
@@ -1545,12 +1556,14 @@ export default function ProfileScreen() {
           <Ionicons name="chevron-forward" size={20} color="#FFB8DA" />
         </Pressable>
       ) : null}
+      </>
+      ) : null}
 
       {!profileComplete && missingNow.length > 0 ? (
         <View style={styles.missingNotice}>
           <Text style={styles.requiredAgeNoticeTitle}>Completa il profilo per entrare in Bajuju</Text>
           <Text style={styles.requiredAgeNoticeText}>
-            Ti mancano: {missingNow.join(', ')}. Puoi compilarli nell’ordine che vuoi, poi tocca Continua.
+            Ti mancano: {missingNow.join(', ')}. Compilali qui sotto, poi tocca Continua.
           </Text>
         </View>
       ) : null}
@@ -1623,6 +1636,36 @@ export default function ProfileScreen() {
           })}
         </View>
 
+        {!profileComplete ? (
+          <View onLayout={(event) => { imageBlockOffsetY.current = event.nativeEvent.layout.y; }}>
+            <Text style={styles.fieldLabel}>Immagine profilo</Text>
+            <View style={styles.imageFieldRow}>
+              <View style={[styles.photoBox, styles.photoBoxBase]}>
+                {shouldShowProfilePhoto ? (
+                  <Image source={{ uri: photoUrl }} style={styles.photo} onError={() => setPhotoLoadError(true)} />
+                ) : (
+                  <Image source={bajujuLogo} style={styles.photo} />
+                )}
+              </View>
+              <Pressable
+                style={[styles.photoButton, styles.imageFieldButton, uploadingPhoto && styles.profileBackButtonDisabled]}
+                onPress={uploadProfilePhoto}
+                disabled={uploadingPhoto}
+                accessibilityRole="button"
+              >
+                <Text style={styles.photoButtonText}>
+                  {uploadingPhoto ? 'Caricamento...' : photoUrl ? 'Cambia immagine' : 'Carica immagine'}
+                </Text>
+              </Pressable>
+            </View>
+            {photoLoadError ? (
+              <Text style={styles.photoErrorText}>
+                Non sono riuscito a caricare la tua immagine profilo. Riprova a caricarla.
+              </Text>
+            ) : null}
+          </View>
+        ) : null}
+
         <Text style={styles.fieldLabel}>Due parole su di te (facoltativo)</Text>
         <TextInput
           value={bio}
@@ -1658,6 +1701,8 @@ export default function ProfileScreen() {
         </View>
       </View>
 
+      {profileComplete ? (
+      <>
       <View style={styles.listCard}>
         <Text style={styles.listCardTitle}>Notifiche</Text>
         <View style={styles.switchRow}>
@@ -1848,6 +1893,19 @@ export default function ProfileScreen() {
       <Pressable style={styles.deleteTextButton} onPress={requestProfileDeletion} accessibilityRole="button">
         <Text style={styles.deleteTextButtonText}>Elimina definitivamente account</Text>
       </Pressable>
+      </>
+      ) : (
+        <View style={styles.listCard}>
+          <Pressable
+            style={({ pressed }) => [styles.listRow, pressed && styles.rowPressed]}
+            onPress={logout}
+            accessibilityRole="button"
+          >
+            <Ionicons name="log-out-outline" size={22} color={BAJUJU_PINK} />
+            <Text style={styles.listRowText}>Esci</Text>
+          </Pressable>
+        </View>
+      )}
     </KeyboardAwareScrollView>
     <BajujuActionBar withBottomNav={profileComplete}>
       <BajujuButton label={saving ? 'Salvataggio...' : profileComplete ? 'Salva modifiche' : 'Continua'} onPress={saveProfile} disabled={saving} />
@@ -2215,6 +2273,16 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontFamily: BAJUJU_FONTS.semiBold,
     overflow: 'hidden',
+  },
+  imageFieldRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+  },
+  imageFieldButton: {
+    flex: 1,
+    alignSelf: 'center',
+    alignItems: 'center',
   },
   photoButton: {
     alignSelf: 'flex-start',

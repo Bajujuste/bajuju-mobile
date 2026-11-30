@@ -1,3 +1,4 @@
+import * as Location from 'expo-location';
 import React, { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -15,6 +16,7 @@ import {
   resolveAddressSuggestion,
   searchAddressSuggestions,
 } from '../lib/addressAutocomplete';
+import { BajujuCoordinates, toUsableCoordinates } from '../utils/bajujuDeviceLocation';
 
 type AddressAutocompleteFieldProps = {
   value: string;
@@ -55,6 +57,20 @@ export function AddressAutocompleteField({
   const [errorMessage, setErrorMessage] = useState('');
   const sessionTokenRef = useRef(createAddressSessionToken());
   const requestIdRef = useRef(0);
+  const nearRef = useRef<BajujuCoordinates | null>(null);
+
+  // Ultima posizione del telefono, solo se il permesso è già dato (nessuna richiesta qui):
+  // serve per proporre prima i luoghi vicini quando si scrive es. "campo da golf".
+  useEffect(() => {
+    let active = true;
+    void (async () => {
+      const permission = await Location.getForegroundPermissionsAsync().catch(() => null);
+      if (!permission?.granted) return;
+      const last = await Location.getLastKnownPositionAsync({ maxAge: 24 * 60 * 60 * 1000 }).catch(() => null);
+      if (active && last) nearRef.current = toUsableCoordinates(last.coords.latitude, last.coords.longitude);
+    })();
+    return () => { active = false; };
+  }, []);
 
   useEffect(() => {
     const cleanValue = value.trim();
@@ -82,7 +98,8 @@ export function AddressAutocompleteField({
       try {
         const nextSuggestions = await searchAddressSuggestions(
           cleanValue,
-          sessionTokenRef.current
+          sessionTokenRef.current,
+          nearRef.current
         );
 
         if (requestId === requestIdRef.current) {
@@ -128,13 +145,26 @@ export function AddressAutocompleteField({
         sessionTokenRef.current
       );
 
-      const displayValue =
+      // Se è un locale (es. Batik) teniamo il suo nome, che Google mette nel testo principale del suggerimento.
+      const streetText = `${resolved.street} ${resolved.streetNumber}`.trim().toLowerCase();
+      const mainText = suggestion.mainText.trim();
+      const placeName =
+        resolved.isEstablishment &&
+        mainText &&
+        !mainText.toLowerCase().startsWith(resolved.street.toLowerCase()) &&
+        mainText.toLowerCase() !== streetText
+          ? mainText
+          : '';
+      const address =
         resolved.shortFormattedAddress ||
         resolved.formattedAddress ||
         suggestion.description;
+      const displayValue = placeName && !address.toLowerCase().startsWith(placeName.toLowerCase())
+        ? `${placeName} · ${address}`
+        : address;
 
       onValueChange(displayValue);
-      onResolvedAddressChange(resolved);
+      onResolvedAddressChange({ ...resolved, placeName });
       setSuggestions([]);
       sessionTokenRef.current = createAddressSessionToken();
     } catch (error) {

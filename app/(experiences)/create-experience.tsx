@@ -18,6 +18,7 @@ import {
 } from 'react-native';
 
 import { AddressAutocompleteField } from '../../src/components/AddressAutocompleteField';
+import { buildMeetingPlace } from '../../src/utils/meetingPlace';
 import { BajujuBottomNav } from '../../src/components/navigation/BajujuBottomNav';
 import { BajujuActionBar, BajujuButton } from '../../src/components/BajujuActionBar';
 import { BajujuProfileButton } from '../../src/components/navigation/BajujuProfileButton';
@@ -392,7 +393,7 @@ export default function CreateExperienceScreen() {
         return;
       }
 
-      const finalMeetingPlace = `${resolvedAddress.street} ${resolvedAddress.streetNumber || ''}`.trim();
+      const finalMeetingPlace = buildMeetingPlace(resolvedAddress.placeName, resolvedAddress.street, resolvedAddress.streetNumber);
       const payload = {
         creator_id: creatorId,
         title: cleanTitle,
@@ -727,7 +728,7 @@ export default function CreateExperienceScreen() {
                 }}
                 disabled={saving}
               />
-              <Text style={styles.helper}>Scrivi l’indirizzo e scegli quello giusto dai suggerimenti.</Text>
+              <Text style={styles.helper}>Scrivi l’indirizzo o il nome del locale e scegli quello giusto dai suggerimenti.</Text>
             </>
           )}
 

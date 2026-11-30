@@ -18,6 +18,9 @@ export type ResolvedAddress = {
   provinceCode: string;
   latitude: number;
   longitude: number;
+  // Nome del locale/attività scelto dai suggerimenti (es. "Batik"); vuoto se è un semplice indirizzo.
+  placeName?: string;
+  isEstablishment?: boolean;
 };
 
 type FunctionResponse = Record<string, any>;
@@ -56,7 +59,8 @@ export function createAddressSessionToken() {
 
 export async function searchAddressSuggestions(
   input: string,
-  sessionToken: string
+  sessionToken: string,
+  near?: { latitude: number; longitude: number } | null
 ): Promise<AddressSuggestion[]> {
   const cleanInput = input.trim();
 
@@ -69,6 +73,8 @@ export async function searchAddressSuggestions(
       action: 'autocomplete',
       input: cleanInput,
       sessionToken,
+      // Vicino alla posizione del telefono: "campo da golf" propone prima quelli della zona.
+      ...(near ? { latitude: near.latitude, longitude: near.longitude } : {}),
     },
   });
 
@@ -159,6 +165,7 @@ export async function resolveAddressSuggestion(
     provinceCode,
     latitude,
     longitude,
+    isEstablishment: place.is_establishment === true,
   };
 }
 

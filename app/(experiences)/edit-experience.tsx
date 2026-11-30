@@ -26,6 +26,7 @@ import { BajujuProfileButton } from '../../src/components/navigation/BajujuProfi
 import { BajujuActionBar, BajujuButton } from '../../src/components/BajujuActionBar';
 import { BajujuBackButton } from '../../src/components/navigation/BajujuBackButton';
 import { effectiveAdminAsync } from '../../src/lib/adminViewMode';
+import { buildMeetingPlace } from '../../src/utils/meetingPlace';
 
 type ActivityRow = {
   id: string;
@@ -285,7 +286,11 @@ export default function EditExperienceScreen() {
 
     const cleanTitle = title.trim();
     const cleanDescription = description.trim();
-    const cleanMeetingPlace = meetingPlace.trim();
+    // Nuovo indirizzo scelto dai suggerimenti: salviamo "Nome locale · Via civico" come in Crea evento.
+    const cleanMeetingPlace =
+      resolvedAddress && resolvedAddress.placeId !== 'saved' && resolvedAddress.street
+        ? buildMeetingPlace(resolvedAddress.placeName, resolvedAddress.street, resolvedAddress.streetNumber)
+        : meetingPlace.trim();
     const cleanCity = tidyCityName(resolvedAddress?.city);
     const cleanProvince = resolvedAddress?.province.trim() || '';
     const normalizedTime = cleanTime(activityTime);

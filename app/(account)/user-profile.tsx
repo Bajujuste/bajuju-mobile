@@ -35,6 +35,12 @@ import { experienceDateLabel } from '../../src/utils/experienceDateLabel';
 import { getExperienceCategoryIcon, normalizeExperienceCategory } from '../../src/constants/experienceCategories';
 import { BajujuPhotoViewer } from '../../src/components/chat/BajujuPhotoViewer';
 import { effectiveAdminAsync } from '../../src/lib/adminViewMode';
+import {
+  confirmDeleteUser,
+  confirmReactivateUser,
+  confirmSuspendUser,
+  isProfileSuspended,
+} from '../../src/utils/adminUserActions';
 
 const bajujuLogo = require('../../assets/brand/bajuju-logo.png');
 
@@ -510,21 +516,71 @@ export default function UserProfileScreen() {
           ? styles.gradeBadgeGreen
           : styles.gradeBadgeBase;
 
+  // Azioni admin su questo utente (rispettano l'interruttore Utente/Admin tramite viewerIsAdmin).
+  const canAdminManageUser = viewerIsAdmin && Boolean(currentUserId && currentUserId !== userId);
+  const canAdminModerateUser = canAdminManageUser && !isAdminProfile(profile);
+  const targetSuspended = isProfileSuspended(profile);
+  const adminTargetName = name || 'questo utente';
+
+  function adminOpenChat() {
+    router.push({ pathname: '/admin-private-chat' as any, params: { userId } });
+  }
+  function adminToggleSuspend() {
+    if (targetSuspended) confirmReactivateUser(userId, adminTargetName, () => { void loadProfile(); });
+    else confirmSuspendUser(userId, adminTargetName, () => { void loadProfile(); });
+  }
+  function adminDeleteUser() {
+    confirmDeleteUser(userId, adminTargetName, () => {
+      if (router.canGoBack()) router.back();
+      else router.replace('/');
+    });
+  }
+
+  const adminUserPanel = canAdminManageUser ? (
+    <View style={styles.adminPanel}>
+      <Text style={styles.adminPanelTitle}>Azioni admin</Text>
+      {canAdminModerateUser && targetSuspended ? (
+        <Text style={styles.adminPanelStatus}>Utente sospeso</Text>
+      ) : null}
+      <Pressable
+        style={styles.adminMessageButton}
+        onPress={adminOpenChat}
+        accessibilityRole="button"
+        accessibilityLabel="Scrivi un messaggio come Bajuju"
+      >
+        <Text style={styles.adminMessageButtonText}>Scrivi come Bajuju</Text>
+      </Pressable>
+      {canAdminModerateUser ? (
+        <>
+          <Pressable
+            style={[styles.adminMessageButton, targetSuspended ? styles.adminReactivateButton : styles.adminSuspendButton]}
+            onPress={adminToggleSuspend}
+            accessibilityRole="button"
+          >
+            <Text style={styles.adminMessageButtonText}>{targetSuspended ? 'Riattiva utente' : 'Sospendi utente'}</Text>
+          </Pressable>
+          <Pressable
+            style={[styles.adminMessageButton, styles.adminDeleteButton]}
+            onPress={adminDeleteUser}
+            accessibilityRole="button"
+          >
+            <Text style={styles.adminMessageButtonText}>Elimina utente</Text>
+          </Pressable>
+        </>
+      ) : null}
+      <Pressable
+        style={styles.adminDetailLink}
+        onPress={() => router.push(`/admin-user-detail?id=${encodeURIComponent(userId)}` as any)}
+        accessibilityRole="button"
+      >
+        <Text style={styles.adminDetailLinkText}>Scheda admin completa ›</Text>
+      </Pressable>
+    </View>
+  ) : null;
+
   const profileActions = currentUserId && currentUserId !== userId ? (
     <>
-      {viewerIsAdmin ? (
-        <Pressable
-          style={styles.adminMessageButton}
-          onPress={() => router.push({
-            pathname: '/admin-private-chat' as any,
-            params: { userId },
-          })}
-          accessibilityRole="button"
-          accessibilityLabel="Scrivi un messaggio privato come Bajuju Admin"
-        >
-          <Text style={styles.adminMessageButtonText}>Scrivi come Bajuju</Text>
-        </Pressable>
-      ) : null}
+      {adminUserPanel}
   
       {canUsePostExperienceActions && activityId ? (
         <View style={{ width: '100%', gap: 8, marginTop: 12 }}>
@@ -608,11 +664,12 @@ export default function UserProfileScreen() {
 
   function openProfileMenu() {
     const options: { text: string; style?: 'destructive' | 'cancel'; onPress?: () => void }[] = [];
-    if (viewerIsAdmin) {
-      options.push({
-        text: 'Scrivi come Bajuju',
-        onPress: () => router.push({ pathname: '/admin-private-chat' as any, params: { userId } }),
-      });
+    if (canAdminManageUser) {
+      options.push({ text: 'Scrivi come Bajuju', onPress: adminOpenChat });
+      if (canAdminModerateUser) {
+        options.push({ text: targetSuspended ? 'Riattiva utente' : 'Sospendi utente', onPress: adminToggleSuspend });
+        options.push({ text: 'Elimina utente', style: 'destructive', onPress: adminDeleteUser });
+      }
     }
     options.push({ text: 'Segnala utente', onPress: () => { void reportUser(); } });
     if (!isAdminOrCreator) {
@@ -757,17 +814,7 @@ export default function UserProfileScreen() {
             ))}
           </View>
 
-          {viewerIsAdmin && isOtherUser ? (
-            // Solo admin: apre la chat "Chiedi a Bajuju" con questa persona, il messaggio arriva come Bajuju.
-            <Pressable
-              style={styles.adminMessageButton}
-              onPress={() => router.push({ pathname: '/admin-private-chat' as any, params: { userId } })}
-              accessibilityRole="button"
-              accessibilityLabel="Scrivi un messaggio come Bajuju"
-            >
-              <Text style={styles.adminMessageButtonText}>Scrivi come Bajuju</Text>
-            </Pressable>
-          ) : null}
+          {adminUserPanel}
         </ScrollView>
 
         {canInvite ? (
@@ -910,6 +957,22 @@ const styles = StyleSheet.create({
     backgroundColor: BAJUJU_PINK,
   },
   adminMessageButtonText: { color: '#fff', fontSize: 15, fontFamily: 'FredokaBold' },
+  adminPanel: {
+    width: '100%',
+    marginTop: 18,
+    padding: 14,
+    borderRadius: 22,
+    borderWidth: 1,
+    borderColor: '#F3C6DC',
+    backgroundColor: '#FFF7FB',
+  },
+  adminPanelTitle: { color: '#4B0C2D', fontSize: 16, fontFamily: 'FredokaBold' },
+  adminPanelStatus: { marginTop: 4, color: '#B42318', fontSize: 13, fontFamily: 'FredokaBold' },
+  adminSuspendButton: { backgroundColor: '#C2410C' },
+  adminReactivateButton: { backgroundColor: '#15803D' },
+  adminDeleteButton: { backgroundColor: '#B42318' },
+  adminDetailLink: { marginTop: 12, alignSelf: 'center', paddingVertical: 6 },
+  adminDetailLinkText: { color: '#4B0C2D', fontSize: 14, fontFamily: 'FredokaBold' },
   photoFrameGold: { borderWidth: 3, borderColor: '#d9a441' },
   photo: {
     width: '100%',

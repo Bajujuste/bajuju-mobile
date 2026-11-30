@@ -15,7 +15,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { supabase } from '../../src/lib/supabase';
 import { BAJUJU_COLORS, BAJUJU_FONTS, BAJUJU_SHADOW } from '../../src/theme/bajujuTheme';
-import { BajujuBackButton } from '../../src/components/navigation/BajujuBackButton';
+import { BajujuBackButton, BajujuRoundIconButton } from '../../src/components/navigation/BajujuBackButton';
 import { useAndroidKeyboardPad, useKeyboardOverlap } from '../../src/components/KeyboardAwareScrollView';
 import { useChatLiveRefresh } from '../../src/hooks/useChatLiveRefresh';
 import { useBajujuAdminIds } from '../../src/hooks/useBajujuAdminIds';
@@ -324,16 +324,35 @@ export default function AdminPrivateChatScreen() {
 
   const adminViewingUser = isAdmin && targetUserId && targetUserId !== currentUserId;
 
+  function openTargetProfile() {
+    if (!targetUserId) return;
+    router.push({ pathname: '/user-profile' as any, params: { userId: targetUserId } });
+  }
+
   return (
     <View ref={screenRef} onLayout={androidKeyboard.onLayout} style={[styles.screen, { paddingBottom: keyboardOverlap }]}>
       <View style={styles.header}>
         <BajujuBackButton onPress={() => router.back()} accessibilityLabel="Indietro" />
-        <View style={styles.headerCopy}>
-          <Text style={styles.title}>{adminViewingUser ? targetName : 'Bajuju'}</Text>
-          <Text style={styles.subtitle}>
-            {adminViewingUser ? 'Conversazione amministratore' : 'Canale ufficiale · Amministratore'}
-          </Text>
-        </View>
+        {adminViewingUser ? (
+          // Admin: tocco sul nome = profilo dell'utente con le azioni admin (scrivi, sospendi, elimina).
+          <Pressable
+            style={styles.headerCopy}
+            onPress={openTargetProfile}
+            accessibilityRole="button"
+            accessibilityLabel={`Apri il profilo di ${targetName}`}
+          >
+            <Text style={styles.title} numberOfLines={1}>{targetName}</Text>
+            <Text style={styles.subtitle}>Conversazione amministratore · Apri profilo ›</Text>
+          </Pressable>
+        ) : (
+          <View style={styles.headerCopy}>
+            <Text style={styles.title}>Bajuju</Text>
+            <Text style={styles.subtitle}>Canale ufficiale · Amministratore</Text>
+          </View>
+        )}
+        {adminViewingUser ? (
+          <BajujuRoundIconButton icon="person-outline" accessibilityLabel="Profilo utente" onPress={openTargetProfile} />
+        ) : null}
       </View>
 
       <ScrollView

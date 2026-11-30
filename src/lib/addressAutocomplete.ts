@@ -59,7 +59,8 @@ export function createAddressSessionToken() {
 
 export async function searchAddressSuggestions(
   input: string,
-  sessionToken: string
+  sessionToken: string,
+  near?: { latitude: number; longitude: number } | null
 ): Promise<AddressSuggestion[]> {
   const cleanInput = input.trim();
 
@@ -72,6 +73,8 @@ export async function searchAddressSuggestions(
       action: 'autocomplete',
       input: cleanInput,
       sessionToken,
+      // Vicino alla posizione del telefono: "campo da golf" propone prima quelli della zona.
+      ...(near ? { latitude: near.latitude, longitude: near.longitude } : {}),
     },
   });
 

@@ -107,7 +107,17 @@ type Suggestion = { place_id: string; description: string; main_text: string; se
 
 // Google Autocomplete a volte ignora il Comune (piccoli paesi) e propone la stessa via in altre città.
 // In quel caso cerchiamo l'indirizzo completo con Text Search, che legge via + civico + Comune insieme.
-async function textSearchSuggestions(query: string): Promise<Suggestion[]> {
+// Posizione del telefono mandata dall'app (facoltativa): i risultati vicini vengono proposti per primi.
+function nearbyBias(body: Record<string, unknown>) {
+  const latitude = Number(body.latitude);
+  const longitude = Number(body.longitude);
+  if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) return null;
+  if (Math.abs(latitude) > 90 || Math.abs(longitude) > 180) return null;
+  if (Math.abs(latitude) < 0.01 && Math.abs(longitude) < 0.01) return null;
+  return { circle: { center: { latitude, longitude }, radius: 30000 } };
+}
+
+async function textSearchSuggestions(query: string, bias: Record<string, unknown> | null = null): Promise<Suggestion[]> {
   const response = await fetch('https://places.googleapis.com/v1/places:searchText', {
     method: 'POST',
     headers: {
@@ -115,7 +125,7 @@ async function textSearchSuggestions(query: string): Promise<Suggestion[]> {
       'X-Goog-Api-Key': GOOGLE_PLACES_API_KEY!,
       'X-Goog-FieldMask': 'places.id,places.formattedAddress,places.addressComponents,places.displayName',
     },
-    body: JSON.stringify({ textQuery: query, languageCode: 'it', regionCode: 'it', maxResultCount: 5 }),
+    body: JSON.stringify({ textQuery: query, languageCode: 'it', regionCode: 'it', maxResultCount: 5, ...(bias ? { locationBias: bias } : {}) }),
   });
 
   if (!response.ok) {
@@ -289,6 +299,7 @@ Deno.serve(async (req) => {
 
   if (action === 'autocomplete') {
     const input = cleanString(body.input, 160);
+    const bias = nearbyBias(body);
 
     if (input.length < 3) {
       return jsonResponse({ ok: true, suggestions: [] });
@@ -310,6 +321,7 @@ Deno.serve(async (req) => {
           regionCode: 'it',
           includedRegionCodes: ['it'],
           sessionToken,
+          ...(bias ? { locationBias: bias } : {}),
         }),
       }
     );
@@ -366,7 +378,7 @@ Deno.serve(async (req) => {
     let finalSuggestions: Suggestion[] = suggestions;
 
     if (townHint.length >= 4 && !suggestions.some(townMatches)) {
-      const fromText = (await textSearchSuggestions(input)).filter(townMatches);
+      const fromText = (await textSearchSuggestions(input, bias)).filter(townMatches);
       if (fromText.length > 0) {
         const seen = new Set(fromText.map((item) => item.place_id));
         finalSuggestions = [...fromText, ...suggestions.filter((item: Suggestion) => !seen.has(item.place_id))].slice(0, 5);

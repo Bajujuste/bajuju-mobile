@@ -2,6 +2,7 @@ import { Redirect, Stack, usePathname } from 'expo-router';
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 
+import { BajujuBottomNav, useBajujuBottomNavSpace } from '../../src/components/navigation/BajujuBottomNav';
 import { supabase } from '../../src/lib/supabase';
 import { BAJUJU_COLORS } from '../../src/theme/bajujuTheme';
 
@@ -15,6 +16,7 @@ type AdminStatus = 'loading' | 'admin' | 'denied';
 export default function AdminLayout() {
   const pathname = usePathname();
   const [status, setStatus] = useState<AdminStatus>('loading');
+  const navSpace = useBajujuBottomNavSpace();
 
   useEffect(() => {
     let active = true;
@@ -71,10 +73,31 @@ export default function AdminLayout() {
     }
   }
 
-  return <Stack screenOptions={{ headerShown: false }} />;
+  // Chat privata (usata anche dagli utenti normali): resta com'era, senza barra.
+  if (PUBLIC_ADMIN_GROUP_PATHS.has(pathname)) {
+    return <Stack screenOptions={{ headerShown: false }} />;
+  }
+
+  // Area admin: barra in basso sempre visibile (Home · I miei eventi · + · Gruppi · Mappa) per tornare
+  // dove si vuole senza premere indietro tante volte. Le schermate finiscono sopra la barra.
+  return (
+    <View style={styles.adminArea}>
+      <View style={[styles.adminContent, { paddingBottom: navSpace }]}>
+        <Stack screenOptions={{ headerShown: false }} />
+      </View>
+      <BajujuBottomNav active="profile" />
+    </View>
+  );
 }
 
 const styles = StyleSheet.create({
+  adminArea: {
+    flex: 1,
+    backgroundColor: '#FFF9FC',
+  },
+  adminContent: {
+    flex: 1,
+  },
   loading: {
     flex: 1,
     alignItems: 'center',

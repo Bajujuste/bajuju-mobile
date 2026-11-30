@@ -569,6 +569,17 @@ export default function UserProfileScreen() {
         </>
       ) : null}
       <Pressable
+        style={[styles.blacklistButton, styles.adminBlacklistButton, isInMyBlacklist && styles.blacklistButtonActive]}
+        onPress={() => { void toggleBlacklist(); }}
+        disabled={blacklistBusy}
+        accessibilityRole="button"
+      >
+        <Ionicons name="book" size={16} color={isInMyBlacklist ? '#111111' : '#ffffff'} />
+        <Text style={[styles.blacklistText, isInMyBlacklist && styles.blacklistTextActive]}>
+          {blacklistBusy ? 'Aggiorno...' : isInMyBlacklist ? 'Togli dalla blacklist' : 'Metti in blacklist'}
+        </Text>
+      </Pressable>
+      <Pressable
         style={styles.adminDetailLink}
         onPress={() => router.push(`/admin-user-detail?id=${encodeURIComponent(userId)}` as any)}
         accessibilityRole="button"
@@ -975,6 +986,7 @@ const styles = StyleSheet.create({
   adminSuspendButton: { backgroundColor: '#C2410C' },
   adminReactivateButton: { backgroundColor: '#15803D' },
   adminDeleteButton: { backgroundColor: '#B42318' },
+  adminBlacklistButton: { marginTop: 14, minHeight: 52, justifyContent: 'center', borderRadius: 26 },
   adminDetailLink: { marginTop: 12, alignSelf: 'center', paddingVertical: 6 },
   adminDetailLinkText: { color: '#4B0C2D', fontSize: 14, fontFamily: 'FredokaBold' },
   photoFrameGold: { borderWidth: 3, borderColor: '#d9a441' },

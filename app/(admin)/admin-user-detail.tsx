@@ -15,6 +15,11 @@ import {
 
 import { supabase } from '../../src/lib/supabase';
 import { loadBajujuLocation } from '../../src/lib/bajujuLocations';
+import {
+  addToBajujuBlacklist,
+  removeFromBajujuBlacklist,
+  useIsBajujuBlacklisted,
+} from '../../src/hooks/useBajujuBlacklist';
 import { getProfileCompletion, profileGenderLabel } from '../../src/utils/profileCompletion';
 import {
   ORGANIZER_GRADE_OPTIONS,
@@ -311,6 +316,30 @@ export default function AdminUserDetailScreen() {
   }, [loadProfile]);
 
   const currentProfileId = String(firstValue(profile, ['id', 'user_id']) || userId);
+  // Blacklist personale di chi guarda (come nel profilo pubblico).
+  const isInMyBlacklist = useIsBajujuBlacklisted(currentProfileId);
+  const [blacklistBusy, setBlacklistBusy] = useState(false);
+
+  const toggleBlacklist = useCallback(async () => {
+    if (!currentProfileId || blacklistBusy) return;
+    setBlacklistBusy(true);
+    try {
+      if (isInMyBlacklist) {
+        await removeFromBajujuBlacklist(currentProfileId);
+        Alert.alert('Tolto dalla blacklist', 'Il cerchio nero non comparirà più.');
+      } else {
+        await addToBajujuBlacklist(currentProfileId);
+        Alert.alert(
+          'Messo in blacklist',
+          'Lo vedrai con il cerchio nero. Lo sai solo tu: per entrare nei tuoi eventi e gruppi dovrà chiederti il permesso.'
+        );
+      }
+    } catch (error: any) {
+      Alert.alert('Operazione non riuscita', String(error?.message || 'Riprova tra poco.'));
+    } finally {
+      setBlacklistBusy(false);
+    }
+  }, [blacklistBusy, currentProfileId, isInMyBlacklist]);
   const photoUrl = profilePhoto(profile);
   const profileCompletion = getProfileCompletion(profile);
   const premiumColumn = firstExistingColumn(
@@ -1073,6 +1102,16 @@ export default function AdminUserDetailScreen() {
           <View style={styles.card}>
             <Text style={styles.sectionTitle}>Azioni utente</Text>
 
+            <Pressable
+              style={[styles.blacklistButton, isInMyBlacklist && styles.blacklistButtonActive]}
+              onPress={() => { void toggleBlacklist(); }}
+              disabled={blacklistBusy}
+            >
+              <Text style={[styles.actionButtonText, isInMyBlacklist && styles.blacklistTextActive]}>
+                {blacklistBusy ? 'Aggiorno...' : isInMyBlacklist ? 'Togli dalla blacklist' : 'Metti in blacklist'}
+              </Text>
+            </Pressable>
+
             <Pressable style={styles.warningButton} onPress={suspendUser}>
               <Text style={styles.actionButtonText}>Sospendi utente</Text>
             </Pressable>
@@ -1537,6 +1576,17 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontFamily: 'FredokaBold',
   },
+  blacklistButton: {
+    backgroundColor: '#111111',
+    borderRadius: 16,
+    paddingVertical: 13,
+    alignItems: 'center',
+    marginBottom: 10,
+    borderWidth: 1,
+    borderColor: '#111111',
+  },
+  blacklistButtonActive: { backgroundColor: '#ffffff' },
+  blacklistTextActive: { color: '#111111' },
   warningButton: {
     backgroundColor: '#4B0C2D',
     borderRadius: 16,

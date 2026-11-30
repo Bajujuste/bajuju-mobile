@@ -678,6 +678,10 @@ export default function UserProfileScreen() {
         style: 'destructive',
         onPress: () => { void blockUser(); },
       });
+      options.push({
+        text: isInMyBlacklist ? 'Togli dalla blacklist' : 'Metti in blacklist',
+        onPress: () => { void toggleBlacklist(); },
+      });
     }
     options.push({ text: 'Annulla', style: 'cancel' });
     Alert.alert(name || 'Profilo', undefined, options);

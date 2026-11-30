@@ -16,6 +16,7 @@ import { sendBajujuPushNotification } from '../../src/utils/bajujuNotifications'
 import { ITALIAN_MUNICIPALITIES_BY_PROVINCE } from '../../src/data/italianMunicipalities';
 import { KeyboardAwareScrollView } from '../../src/components/KeyboardAwareScrollView';
 import { BajujuBackButton } from '../../src/components/navigation/BajujuBackButton';
+import { buildMeetingPlace } from '../../src/utils/meetingPlace';
 
 const bajujuLogo = require('../../assets/brand/bajuju-logo.png');
 
@@ -1316,7 +1317,7 @@ export default function FlashScreen({ forcedSection }: FlashScreenProps = {}) {
       const cleanTime = now.toTimeString().slice(0, 8);
       const expiresAt = new Date(now.getTime() + newDurationHours * 60 * 60 * 1000).toISOString();
 
-        const finalMeetingPlace = `${newResolvedAddress.street} ${newResolvedAddress.streetNumber}`;
+        const finalMeetingPlace = buildMeetingPlace(newResolvedAddress.placeName, newResolvedAddress.street, newResolvedAddress.streetNumber);
 
       const payload = {
         creator_id: creatorId,

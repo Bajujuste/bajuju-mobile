@@ -128,13 +128,26 @@ export function AddressAutocompleteField({
         sessionTokenRef.current
       );
 
-      const displayValue =
+      // Se è un locale (es. Batik) teniamo il suo nome, che Google mette nel testo principale del suggerimento.
+      const streetText = `${resolved.street} ${resolved.streetNumber}`.trim().toLowerCase();
+      const mainText = suggestion.mainText.trim();
+      const placeName =
+        resolved.isEstablishment &&
+        mainText &&
+        !mainText.toLowerCase().startsWith(resolved.street.toLowerCase()) &&
+        mainText.toLowerCase() !== streetText
+          ? mainText
+          : '';
+      const address =
         resolved.shortFormattedAddress ||
         resolved.formattedAddress ||
         suggestion.description;
+      const displayValue = placeName && !address.toLowerCase().startsWith(placeName.toLowerCase())
+        ? `${placeName} · ${address}`
+        : address;
 
       onValueChange(displayValue);
-      onResolvedAddressChange(resolved);
+      onResolvedAddressChange({ ...resolved, placeName });
       setSuggestions([]);
       sessionTokenRef.current = createAddressSessionToken();
     } catch (error) {

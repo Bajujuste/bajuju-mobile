@@ -18,6 +18,9 @@ export type ResolvedAddress = {
   provinceCode: string;
   latitude: number;
   longitude: number;
+  // Nome del locale/attività scelto dai suggerimenti (es. "Batik"); vuoto se è un semplice indirizzo.
+  placeName?: string;
+  isEstablishment?: boolean;
 };
 
 type FunctionResponse = Record<string, any>;
@@ -159,6 +162,7 @@ export async function resolveAddressSuggestion(
     provinceCode,
     latitude,
     longitude,
+    isEstablishment: place.is_establishment === true,
   };
 }
 

@@ -53,6 +53,7 @@ import { BajujuWalkTogetherCard } from '../../src/components/experiences/BajujuW
 import { BajujuRemoveParticipantModal } from '../../src/components/experiences/BajujuRemoveParticipantModal';
 import { ADMIN_AS_BAJUJU_HINT, sendChatAsBajuju } from '../../src/utils/sendChatAsBajuju';
 import { effectiveAdminAsync } from '../../src/lib/adminViewMode';
+import { meetingPlaceOneLine, splitMeetingPlace } from '../../src/utils/meetingPlace';
 
 const bajujuLogo = require('../../assets/brand/bajuju-logo.png');
 
@@ -1420,7 +1421,9 @@ export default function ExperienceDetailScreen() {
     eventLocation && experience?.creator_id && experience.creator_id === eventLocation.ownerId
   );
 
-  const infoTiles = experience
+  const meetingPlaceParts = splitMeetingPlace(experience?.meeting_place);
+
+  const infoTiles: Array<{ label: string; value: string; subValue?: string; detail: string; valueStyle?: any }> = experience
     ? [
         {
           label: 'Quando',
@@ -1429,7 +1432,9 @@ export default function ExperienceDetailScreen() {
         },
         {
           label: eventLocation ? 'Dove' : 'Ritrovo',
-          value: eventLocation?.name || experience.meeting_place || experience.city || 'Non indicato',
+          // Ritrovo in un locale: nome (es. Batik), sotto l'indirizzo, sotto Comune · Provincia.
+          value: eventLocation?.name || meetingPlaceParts.name || meetingPlaceParts.address || experience.city || 'Non indicato',
+          subValue: !eventLocation && meetingPlaceParts.name ? meetingPlaceParts.address : '',
           detail: `${experience.city || 'Comune'} · ${experience.province || 'Provincia'}`,
         },
         {
@@ -1642,6 +1647,7 @@ export default function ExperienceDetailScreen() {
                     <View key={tile.label} style={styles.infoTile}>
                       <Text style={styles.infoLabel}>{tile.label}</Text>
                       <Text style={[styles.infoValue, tile.valueStyle]} numberOfLines={1}>{tile.value}</Text>
+                      {tile.subValue ? <Text style={styles.infoSubValue} numberOfLines={1}>{tile.subValue}</Text> : null}
                       <Text style={styles.infoDetail} numberOfLines={1}>{tile.detail}</Text>
                     </View>
                   ))}
@@ -1657,7 +1663,7 @@ export default function ExperienceDetailScreen() {
                         date: experience.activity_date,
                         time: experience.activity_time,
                         place: [
-                          eventLocation ? `${eventLocation.name}, ${locationAddressLine(eventLocation)}` : experience.meeting_place,
+                          eventLocation ? `${eventLocation.name}, ${locationAddressLine(eventLocation)}` : meetingPlaceOneLine(experience.meeting_place),
                           eventLocation ? null : experience.city,
                         ]
                           .filter(Boolean)
@@ -2510,6 +2516,11 @@ const styles = StyleSheet.create({
   },
   infoValueRequest: {
     color: '#8A5B00',
+  },
+  infoSubValue: {
+    fontFamily: F.regular,
+    fontSize: 13,
+    color: C.plum,
   },
   infoDetail: {
     fontFamily: F.regular,

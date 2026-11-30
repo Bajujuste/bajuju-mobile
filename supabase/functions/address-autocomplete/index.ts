@@ -136,8 +136,8 @@ async function textSearchSuggestions(query: string): Promise<Suggestion[]> {
       const street = addressComponent(components, 'route');
       const streetNumber = addressComponent(components, 'street_number');
       const city =
-        addressComponent(components, 'locality') ||
-        addressComponent(components, 'administrative_area_level_3');
+        addressComponent(components, 'administrative_area_level_3') ||
+        addressComponent(components, 'locality');
       const provinceCode = addressComponent(components, 'administrative_area_level_2', 'shortText');
       const streetText = [street, streetNumber].filter(Boolean).join(', ');
       const name = cleanString(place.displayName?.text, 200);
@@ -429,13 +429,16 @@ Deno.serve(async (req) => {
     const components = Array.isArray(place.addressComponents)
       ? place.addressComponents
       : [];
+    const placeTypes: string[] = Array.isArray(place.types) ? place.types : [];
 
     const street = addressComponent(components, 'route');
     const streetNumber = addressComponent(components, 'street_number');
+    // In Italia il Comune vero è administrative_area_level_3. "locality" a volte è una frazione
+    // o un luogo (es. "Orio Center" invece di Orio al Serio), quindi va usato solo come ripiego.
     const city =
+      addressComponent(components, 'administrative_area_level_3') ||
       addressComponent(components, 'locality') ||
-      addressComponent(components, 'postal_town') ||
-      addressComponent(components, 'administrative_area_level_3');
+      addressComponent(components, 'postal_town');
 
     const province =
       addressComponent(components, 'administrative_area_level_2') ||
@@ -483,6 +486,8 @@ Deno.serve(async (req) => {
         province_code: provinceCode,
         latitude,
         longitude,
+        // Locale/attività (es. un bar): l'app ne tiene il nome come ritrovo.
+        is_establishment: placeTypes.includes('establishment') || placeTypes.includes('point_of_interest'),
       },
     });
   }

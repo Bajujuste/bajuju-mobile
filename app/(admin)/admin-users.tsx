@@ -230,17 +230,30 @@ export default function AdminUsersScreen() {
 
   const loadUsers = useCallback(async () => {
     try {
-      const result = await supabase
-        .from('profiles')
-        .select('*')
-        .order('created_at', { ascending: false })
-        .limit(250);
+      // Carica TUTTI i profili a pagine (prima c'era un limite di 250 e i
+      // più vecchi non comparivano né in lista né nella ricerca).
+      const PAGE_SIZE = 500;
+      const profileRows: LooseRow[] = [];
 
-      if (result.error) {
-        throw result.error;
+      for (let from = 0; from < 20000; from += PAGE_SIZE) {
+        const result = await supabase
+          .from('profiles')
+          .select('*')
+          .order('created_at', { ascending: false })
+          .order('id', { ascending: true })
+          .range(from, from + PAGE_SIZE - 1);
+
+        if (result.error) {
+          throw result.error;
+        }
+
+        const page = (result.data || []) as LooseRow[];
+        profileRows.push(...page);
+
+        if (page.length < PAGE_SIZE) {
+          break;
+        }
       }
-
-      const profileRows = (result.data || []) as LooseRow[];
 
       const identityResult = await supabase.rpc('master_get_users_identity' as any);
       const emailById = new Map<string, string>();

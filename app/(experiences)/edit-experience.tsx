@@ -89,6 +89,20 @@ function categoryToDatabaseValue(value: string) {
       return 'gita';
     case 'Giochi':
       return 'giochi';
+    case 'Ballo':
+      return 'ballo';
+    case 'Feste e serate':
+      return 'feste';
+    case 'Corsi e laboratori':
+      return 'corsi';
+    case 'Volontariato':
+      return 'volontariato';
+    case 'Viaggi':
+      return 'viaggi';
+    case 'Fotografia':
+      return 'fotografia';
+    case 'Libri':
+      return 'libri';
     case 'Altro':
     default:
       return 'altro';

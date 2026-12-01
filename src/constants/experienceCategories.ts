@@ -10,6 +10,13 @@ export const EXPERIENCE_CATEGORIES = [
   'Cinema/Teatro',
   'Gita',
   'Giochi',
+  'Ballo',
+  'Feste e serate',
+  'Corsi e laboratori',
+  'Volontariato',
+  'Viaggi',
+  'Fotografia',
+  'Libri',
   'Altro',
 ];
 
@@ -24,6 +31,13 @@ export const EXPERIENCE_CREATION_CATEGORIES = [
   'Cinema/Teatro',
   'Gita',
   'Giochi',
+  'Ballo',
+  'Feste e serate',
+  'Corsi e laboratori',
+  'Volontariato',
+  'Viaggi',
+  'Fotografia',
+  'Libri',
   'Altro',
 ];
 
@@ -32,6 +46,14 @@ export function normalizeExperienceCategory(value: string | null | undefined) {
 
   if (!clean) return 'Altro';
 
+  // Categorie aggiunte a dicembre 2026: controllate per prime per non finire in Gita o Altro.
+  if (clean.includes('ballo')) return 'Ballo';
+  if (clean.includes('feste') || clean.includes('serate')) return 'Feste e serate';
+  if (clean.includes('corsi') || clean.includes('laboratori')) return 'Corsi e laboratori';
+  if (clean.includes('volontariato')) return 'Volontariato';
+  if (clean === 'viaggi') return 'Viaggi';
+  if (clean.includes('fotografia')) return 'Fotografia';
+  if (clean.includes('libri')) return 'Libri';
   if (clean.includes('cena')) return 'Cena';
   if (clean.includes('aperitivo')) return 'Aperitivo';
   if (clean.includes('trekking') || clean.includes('escursion')) return 'Trekking';
@@ -71,6 +93,20 @@ export function getExperienceCategoryIcon(value: string | null | undefined) {
       return '🧭';
     case 'Giochi':
       return '🎲';
+    case 'Ballo':
+      return '💃';
+    case 'Feste e serate':
+      return '🎉';
+    case 'Corsi e laboratori':
+      return '🎨';
+    case 'Volontariato':
+      return '🤝';
+    case 'Viaggi':
+      return '✈️';
+    case 'Fotografia':
+      return '📷';
+    case 'Libri':
+      return '📚';
     default:
       return '✨';
   }

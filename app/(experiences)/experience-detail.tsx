@@ -1291,12 +1291,8 @@ export default function ExperienceDetailScreen() {
       window.alert('Foto caricata nella galleria.');
       await loadAlbumPhotos();
     } catch (error: unknown) {
-      const message =
-        error instanceof Error
-          ? error.message
-          : 'Non sono riuscito a caricare la foto. Controlla che esistano tabella event_album_photos e bucket event-photos.';
-
-      window.alert(message);
+      console.warn('[Galleria] caricamento foto non riuscito', error);
+      window.alert('Non è stato possibile caricare la foto. Controlla la connessione e riprova tra poco.');
     } finally {
       albumUploadLockRef.current = false;
       setUploadingAlbumPhoto(false);

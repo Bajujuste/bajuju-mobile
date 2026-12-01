@@ -12,6 +12,7 @@ import {
 } from 'react-native';
 
 import AcquisitionStats from '../../src/components/admin/AcquisitionStats';
+import InterestStats from '../../src/components/admin/InterestStats';
 
 import { supabase } from '../../src/lib/supabase';
 import { BajujuBackButton } from '../../src/components/navigation/BajujuBackButton';
@@ -138,6 +139,8 @@ export default function AdminAnalyticsScreen() {
             <PeriodButton active={days === 30} label="30 giorni" onPress={() => changeDays(30)} />
           </View>
         </View>
+
+        <InterestStats refreshKey={refreshKey} />
 
         <AcquisitionStats days={days} refreshKey={refreshKey} />
 

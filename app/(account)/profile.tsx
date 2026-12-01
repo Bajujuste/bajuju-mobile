@@ -1,4 +1,4 @@
-import { EXPERIENCE_CREATION_CATEGORIES } from '../../src/constants/experienceCategories';
+import { EXPERIENCE_CREATION_CATEGORIES, getExperienceCategoryIcon } from '../../src/constants/experienceCategories';
 import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -77,7 +77,6 @@ type ActivityItem = {
 const PROFILE_DRAFT_KEY = 'bajuju-profile-draft-v1';
 
 const BIO_MAX = 160;
-const INTERESTS_MAX = 5;
 const INTEREST_OPTIONS = EXPERIENCE_CREATION_CATEGORIES.filter((item) => item !== 'Altro');
 
 const GENDER_OPTIONS = [
@@ -452,6 +451,11 @@ export default function ProfileScreen() {
   // Facoltativi: due parole su di sé e fino a 5 interessi, visibili nel profilo pubblico.
   const [bio, setBio] = useState('');
   const [interests, setInterests] = useState<string[]>([]);
+  // Iscrizione a passi (1 di 3, 2 di 3, 3 di 3, poi "Registrazione completata").
+  // 0 = pagina profilo normale. Parte solo se il profilo è incompleto al primo caricamento.
+  const [wizardStep, setWizardStep] = useState(0);
+  const wizardStartedRef = useRef(false);
+  const wizardScrollRef = useRef<any>(null);
   const [ageRange, setAgeRange] = useState('');
   const [gender, setGender] = useState('');
   const [directContactsEnabled, setDirectContactsEnabled] = useState(true);
@@ -492,9 +496,16 @@ export default function ProfileScreen() {
     if (!homeCity.trim()) missing.push('di dove sei');
     if (!Number.isInteger(numericAge) || numericAge < 18 || numericAge > 80) missing.push('l’età');
     if (!GENDER_OPTIONS.some((option) => option.value === gender)) missing.push('il genere');
+    if (interests.length === 0) missing.push('a quali eventi parteciperesti');
     if (!photoUrl) missing.push('l’immagine profilo');
     return missing;
-  }, [ageRange, gender, homeCity, photoUrl]);
+  }, [ageRange, gender, homeCity, interests.length, photoUrl]);
+
+  useEffect(() => {
+    if (loading || wizardStartedRef.current) return;
+    wizardStartedRef.current = true;
+    if (!profileComplete) setWizardStep(1);
+  }, [loading, profileComplete]);
 
   // Finché il profilo non è completo teniamo una bozza di quello che l'utente scrive:
   // caricare la foto, aprire un'altra pagina o aggiornare ricaricano il profilo dal database
@@ -505,10 +516,11 @@ export default function ProfileScreen() {
       homeCity,
       ageRange,
       gender,
+      interests,
       profileName: savedProfileName ? '' : profileName,
     };
     AsyncStorage.setItem(`${PROFILE_DRAFT_KEY}:${user.id}`, JSON.stringify(draft)).catch(() => {});
-  }, [ageRange, gender, homeCity, loading, profileComplete, profileName, savedProfileName, user?.id]);
+  }, [ageRange, gender, homeCity, interests, loading, profileComplete, profileName, savedProfileName, user?.id]);
 
   const profileIdField = useMemo(() => {
     return 'id';
@@ -813,7 +825,7 @@ export default function ProfileScreen() {
       );
       setBio(typeof currentProfile?.bio === 'string' ? currentProfile.bio.slice(0, BIO_MAX) : '');
       setInterests(Array.isArray(currentProfile?.interests)
-        ? (currentProfile.interests as unknown[]).map(String).filter((item) => INTEREST_OPTIONS.includes(item)).slice(0, INTERESTS_MAX)
+        ? (currentProfile.interests as unknown[]).map(String).filter((item) => INTEREST_OPTIONS.includes(item))
         : []);
       const loadedAgeText = firstText(currentProfile, ['age', 'eta', 'età', 'user_age', 'age_range', 'fascia_eta', 'age_band', 'eta_range'], '');
       const loadedAgeNumber = Number(loadedAgeText);
@@ -870,6 +882,10 @@ export default function ProfileScreen() {
             if (typeof draft.homeCity === 'string' && draft.homeCity.trim()) setHomeCity(draft.homeCity.slice(0, 25));
             if (typeof draft.ageRange === 'string' && draft.ageRange.trim()) setAgeRange(draft.ageRange.slice(0, 2));
             if (typeof draft.gender === 'string' && draft.gender.trim()) setGender(draft.gender);
+            if (Array.isArray(draft.interests)) {
+              const draftInterests = (draft.interests as unknown[]).map(String).filter((item) => INTEREST_OPTIONS.includes(item));
+              if (draftInterests.length > 0) setInterests(draftInterests);
+            }
             const savedName = firstText(currentProfile, ['nickname', 'username', 'display_name', 'full_name', 'name', 'nome'], '');
             if (!savedName && typeof draft.profileName === 'string' && draft.profileName.trim()) {
               setProfileName(draft.profileName);
@@ -1008,8 +1024,11 @@ export default function ProfileScreen() {
     }
   }, [loadAll, pickPhoto, profile, profileIdField, profileIdValue, user]);
 
-  const saveProfile = useCallback(async () => {
-    if (!user) return;
+  // wizardStep: passo dell'iscrizione a passi che si sta salvando (1, 2 o 3).
+  // Senza wizardStep è il salvataggio normale della pagina profilo.
+  const saveProfile = useCallback(async (wizardStepToSave?: number): Promise<boolean> => {
+    if (!user) return false;
+    const inWizard = typeof wizardStepToSave === 'number' && wizardStepToSave > 0;
 
     const cleanProvince = province.trim();
     const cleanHomeCity = tidyCityName(homeCity).slice(0, 25);
@@ -1018,29 +1037,41 @@ export default function ProfileScreen() {
 
     if (cleanProfileName.length < 3) {
       Alert.alert('Nome non valido', 'Il nome utente deve contenere almeno 3 caratteri.');
-      return;
+      return false;
     }
 
     if (!cleanHomeCity) {
       Alert.alert('Dato obbligatorio', 'Inserisci da dove vieni.');
-      return;
+      return false;
     }
 
     if (!cleanAge) {
       Alert.alert('Dati mancanti', 'Inserisci la tua età.');
-      return;
+      return false;
     }
 
     const numericAge = Number(cleanAge);
 
     if (!Number.isInteger(numericAge) || numericAge < 18 || numericAge > 80) {
       Alert.alert('Età non valida', 'Inserisci la tua età precisa, da 18 a 80 anni.');
-      return;
+      return false;
     }
 
     if (!['maschio', 'femmina', 'non_binario'].includes(gender)) {
       Alert.alert('Sesso obbligatorio', 'Seleziona Uomo, Donna oppure Non binario.');
-      return;
+      return false;
+    }
+
+    // Obbligatoria per chi completa il profilo adesso (nuovi iscritti), dal passo 2.
+    const requireInterests = inWizard ? (wizardStepToSave ?? 0) >= 2 : !profileComplete;
+    if (requireInterests && interests.length === 0) {
+      Alert.alert('Manca una risposta', 'Scegli almeno un tipo di evento a cui parteciperesti.');
+      return false;
+    }
+
+    if (inWizard && (wizardStepToSave ?? 0) >= 3 && !photoUrl) {
+      Alert.alert('Manca l’immagine profilo', 'Carica un’immagine profilo per finire l’iscrizione.');
+      return false;
     }
 
     setSaving(true);
@@ -1094,6 +1125,13 @@ export default function ProfileScreen() {
         };
         const upsertResult = await supabase.from(PROFILE_TABLE).upsert(insertPayload);
         if (upsertResult.error) throw upsertResult.error;
+      }
+
+      // Nei primi passi dell'iscrizione salviamo solo i dati: notifiche e push alla fine.
+      if (inWizard && (wizardStepToSave ?? 0) < 3) {
+        await AsyncStorage.removeItem(`${PROFILE_DRAFT_KEY}:${user.id}`).catch(() => {});
+        await loadAll();
+        return true;
       }
 
       const notificationChoiceKey = `bajuju-notification-choice-v2:${user.id}`;
@@ -1161,6 +1199,8 @@ export default function ProfileScreen() {
       await AsyncStorage.removeItem(`${PROFILE_DRAFT_KEY}:${user.id}`).catch(() => {});
       await loadAll();
 
+      if (inWizard) return true;
+
       // Città, età e genere sono salvati anche senza immagine: manca solo quella.
       if (!photoUrl) {
         scrollRef.current?.scrollTo({ y: Math.max(0, imageBlockOffsetY.current - 12), animated: true });
@@ -1168,10 +1208,11 @@ export default function ProfileScreen() {
           'Manca solo l’immagine profilo',
           'I tuoi dati sono salvati. Carica un’immagine profilo per entrare in Bajuju.'
         );
-        return;
+        return true;
       }
 
       router.replace('/home');
+      return true;
     } catch (error: unknown) {
       console.log('Errore salvataggio profilo:', error);
 
@@ -1181,7 +1222,7 @@ export default function ProfileScreen() {
 
       if (nameTaken) {
         Alert.alert('Nome già usato', 'Questo nome utente è già usato da un’altra persona. Scegline un altro.');
-        return;
+        return false;
       }
 
       const message =
@@ -1190,10 +1231,11 @@ export default function ProfileScreen() {
           : String(rawError?.message || 'Non sono riuscito a salvare il profilo.');
 
       Alert.alert('Errore salvataggio', message);
+      return false;
     } finally {
       setSaving(false);
     }
-  }, [ageRange, bio, chatNotificationsEnabled, directContactsEnabled, gender, homeCity, interests, loadAll, notificationsEnabled, photoUrl, profile, profileIdField, profileIdValue, profileName, province, user]);
+  }, [ageRange, bio, chatNotificationsEnabled, directContactsEnabled, gender, homeCity, interests, loadAll, notificationsEnabled, photoUrl, profile, profileComplete, profileIdField, profileIdValue, profileName, province, user]);
 
   const answerItemUnlocked = useCallback(
     async (item: ContactItem | InviteItem, status: 'accepted' | 'rejected') => {
@@ -1395,6 +1437,222 @@ export default function ProfileScreen() {
       Alert.alert('Errore logout', message);
     }
   }, [router]);
+
+  if (wizardStep > 0) {
+    const goToStep = (step: number) => {
+      setWizardStep(step);
+      wizardScrollRef.current?.scrollTo?.({ y: 0, animated: false });
+    };
+    const nextStep = async () => {
+      if (saving) return;
+      const ok = await saveProfile(wizardStep);
+      if (ok) goToStep(wizardStep + 1);
+    };
+    const stepTitles: Record<number, { title: string; subtitle: string }> = {
+      1: { title: 'Chi sei', subtitle: 'Due informazioni per presentarti agli altri.' },
+      2: { title: 'A quali eventi parteciperesti?', subtitle: 'Scegli tutti quelli che ti piacciono. Ci aiuta a proporti gli eventi giusti.' },
+      3: { title: 'La tua immagine profilo', subtitle: 'Così chi partecipa con te ti riconosce.' },
+    };
+    const header = stepTitles[wizardStep];
+
+    return (
+      <View style={styles.screen}>
+        <KeyboardAwareScrollView
+          ref={wizardScrollRef}
+          style={styles.page}
+          contentContainerStyle={styles.content}
+        >
+          {photoPickerModal}
+          {header ? (
+            <View style={styles.wizardHeader}>
+              <Text style={styles.wizardStepText}>{wizardStep} di 3</Text>
+              <View style={styles.wizardBarTrack}>
+                <View style={[styles.wizardBarFill, { width: `${Math.round((wizardStep / 3) * 100)}%` }]} />
+              </View>
+              <Text style={styles.wizardTitle}>{header.title}</Text>
+              <Text style={styles.wizardSubtitle}>{header.subtitle}</Text>
+            </View>
+          ) : null}
+
+          {wizardStep === 1 ? (
+            <View style={styles.card}>
+              <Text style={styles.fieldLabel}>Nome utente</Text>
+              <TextInput
+                value={profileName}
+                onChangeText={setProfileName}
+                placeholder="Scegli il tuo nome utente"
+                placeholderTextColor={BAJUJU_COLORS.muted}
+                maxLength={30}
+                style={styles.fieldInput}
+                autoCapitalize="words"
+              />
+
+              <View style={styles.fieldRow}>
+                <View style={styles.fieldRowWide}>
+                  <Text style={styles.fieldLabel}>Di dove sei</Text>
+                  <TextInput
+                    value={homeCity}
+                    onChangeText={(value) => setHomeCity(value.slice(0, 25))}
+                    placeholder="Es. Bergamo"
+                    placeholderTextColor={BAJUJU_COLORS.muted}
+                    style={styles.fieldInput}
+                    maxLength={25}
+                    autoCapitalize="words"
+                    autoCorrect={false}
+                  />
+                </View>
+                <View style={styles.fieldRowNarrow}>
+                  <Text style={styles.fieldLabel}>Età</Text>
+                  <TextInput
+                    value={ageRange}
+                    onChangeText={(value) => setAgeRange(value.replace(/[^0-9]/g, '').slice(0, 2))}
+                    placeholder="Età"
+                    placeholderTextColor={BAJUJU_COLORS.muted}
+                    style={styles.fieldInput}
+                    keyboardType="numeric"
+                  />
+                </View>
+              </View>
+
+              <Text style={styles.fieldLabel}>Genere</Text>
+              <View style={styles.segment}>
+                {GENDER_OPTIONS.map((option) => {
+                  const selected = gender === option.value;
+                  return (
+                    <Pressable
+                      key={option.value}
+                      style={[styles.segmentButton, selected && styles.segmentButtonSelected]}
+                      onPress={() => setGender(option.value)}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected }}
+                    >
+                      <Text style={[styles.segmentText, selected && styles.segmentTextSelected]}>{option.label}</Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </View>
+          ) : null}
+
+          {wizardStep === 2 ? (
+            <View style={styles.card}>
+              <View style={styles.wizardChipWrap}>
+                {INTEREST_OPTIONS.map((option) => {
+                  const selected = interests.includes(option);
+                  return (
+                    <Pressable
+                      key={option}
+                      style={[styles.wizardChip, selected && styles.interestChipSelected]}
+                      onPress={() => setInterests((current) => (
+                        current.includes(option)
+                          ? current.filter((item) => item !== option)
+                          : [...current, option]
+                      ))}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected }}
+                    >
+                      <Text style={styles.wizardChipIcon}>{getExperienceCategoryIcon(option)}</Text>
+                      <Text style={[styles.wizardChipText, selected && styles.interestChipTextSelected]}>{option}</Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+              <Text style={styles.wizardCountText}>
+                {interests.length === 0
+                  ? 'Scegline almeno uno'
+                  : interests.length === 1 ? '1 scelto' : `${interests.length} scelti`}
+              </Text>
+            </View>
+          ) : null}
+
+          {wizardStep === 3 ? (
+            <View style={styles.card}>
+              <View style={styles.wizardPhotoCenter}>
+                <View style={[styles.photoBox, styles.photoBoxBase, styles.wizardPhotoBox]}>
+                  {shouldShowProfilePhoto ? (
+                    <Image source={{ uri: photoUrl }} style={styles.photo} onError={() => setPhotoLoadError(true)} />
+                  ) : (
+                    <Image source={bajujuLogo} style={styles.photo} />
+                  )}
+                </View>
+                <Pressable
+                  style={[styles.photoButton, styles.wizardPhotoButton, uploadingPhoto && styles.profileBackButtonDisabled]}
+                  onPress={uploadProfilePhoto}
+                  disabled={uploadingPhoto}
+                  accessibilityRole="button"
+                >
+                  <Text style={styles.photoButtonText}>
+                    {uploadingPhoto ? 'Caricamento...' : photoUrl ? 'Cambia immagine' : 'Carica immagine'}
+                  </Text>
+                </Pressable>
+                {photoLoadError ? (
+                  <Text style={styles.photoErrorText}>
+                    Non sono riuscito a caricare la tua immagine profilo. Riprova a caricarla.
+                  </Text>
+                ) : null}
+              </View>
+
+              <Text style={styles.fieldLabel}>Due parole su di te (facoltativo)</Text>
+              <TextInput
+                value={bio}
+                onChangeText={(value) => setBio(value.slice(0, BIO_MAX))}
+                placeholder="Es. Mi piacciono le camminate e gli aperitivi in compagnia"
+                placeholderTextColor={BAJUJU_COLORS.muted}
+                style={[styles.fieldInput, styles.bioInput]}
+                maxLength={BIO_MAX}
+                multiline
+              />
+              <Text style={styles.bioCounter}>{bio.length}/{BIO_MAX}</Text>
+            </View>
+          ) : null}
+
+          {wizardStep >= 4 ? (
+            <View style={styles.wizardDoneCard}>
+              <View style={[styles.photoBox, styles.photoBoxBase, styles.wizardPhotoBox]}>
+                {shouldShowProfilePhoto ? (
+                  <Image source={{ uri: photoUrl }} style={styles.photo} onError={() => setPhotoLoadError(true)} />
+                ) : (
+                  <Image source={bajujuLogo} style={styles.photo} />
+                )}
+              </View>
+              <Text style={styles.wizardDoneTitle}>Registrazione completata!</Text>
+              <Text style={styles.wizardDoneText}>
+                {gender === 'femmina' ? 'Benvenuta' : 'Benvenuto'} su Bajuju{profileName.trim() ? `, ${profileName.trim()}` : ''}. Ora scopri gli eventi vicino a te o creane uno tu.
+              </Text>
+            </View>
+          ) : null}
+
+          {wizardStep === 1 ? (
+            <Pressable style={styles.wizardLogout} onPress={logout} accessibilityRole="button">
+              <Text style={styles.wizardLogoutText}>Esci</Text>
+            </Pressable>
+          ) : null}
+        </KeyboardAwareScrollView>
+        <BajujuActionBar>
+          {wizardStep >= 4 ? (
+            <BajujuButton
+              label="Entra in Bajuju"
+              onPress={() => {
+                setWizardStep(0);
+                router.replace('/home');
+              }}
+            />
+          ) : (
+            <>
+              {wizardStep > 1 ? (
+                <BajujuButton label="Indietro" variant="secondary" onPress={() => goToStep(wizardStep - 1)} disabled={saving} />
+              ) : null}
+              <BajujuButton
+                label={saving ? 'Salvataggio...' : wizardStep === 3 ? 'Fine' : 'Avanti'}
+                onPress={() => { void nextStep(); }}
+                disabled={saving || uploadingPhoto}
+              />
+            </>
+          )}
+        </BajujuActionBar>
+      </View>
+    );
+  }
 
   if (loading) {
     return (
@@ -1676,6 +1934,29 @@ export default function ProfileScreen() {
           })}
         </View>
 
+        <Text style={styles.fieldLabel}>A quali eventi parteciperesti?</Text>
+        <Text style={styles.interestHint}>Scegli tutti quelli che ti piacciono</Text>
+        <View style={styles.interestWrap}>
+          {INTEREST_OPTIONS.map((option) => {
+            const selected = interests.includes(option);
+            return (
+              <Pressable
+                key={option}
+                style={[styles.interestChip, selected && styles.interestChipSelected]}
+                onPress={() => setInterests((current) => (
+                  current.includes(option)
+                    ? current.filter((item) => item !== option)
+                    : [...current, option]
+                ))}
+                accessibilityRole="button"
+                accessibilityState={{ selected }}
+              >
+                <Text style={[styles.interestChipText, selected && styles.interestChipTextSelected]}>{option}</Text>
+              </Pressable>
+            );
+          })}
+        </View>
+
         {!profileComplete ? (
           <View onLayout={(event) => { imageBlockOffsetY.current = event.nativeEvent.layout.y; }}>
             <Text style={styles.fieldLabel}>Immagine profilo</Text>
@@ -1718,27 +1999,6 @@ export default function ProfileScreen() {
         />
         <Text style={styles.bioCounter}>{bio.length}/{BIO_MAX}</Text>
 
-        <Text style={styles.fieldLabel}>I tuoi interessi (fino a {INTERESTS_MAX})</Text>
-        <View style={styles.interestWrap}>
-          {INTEREST_OPTIONS.map((option) => {
-            const selected = interests.includes(option);
-            return (
-              <Pressable
-                key={option}
-                style={[styles.interestChip, selected && styles.interestChipSelected]}
-                onPress={() => setInterests((current) => (
-                  current.includes(option)
-                    ? current.filter((item) => item !== option)
-                    : current.length >= INTERESTS_MAX ? current : [...current, option]
-                ))}
-                accessibilityRole="button"
-                accessibilityState={{ selected }}
-              >
-                <Text style={[styles.interestChipText, selected && styles.interestChipTextSelected]}>{option}</Text>
-              </Pressable>
-            );
-          })}
-        </View>
       </View>
 
       {profileComplete ? (
@@ -1948,7 +2208,7 @@ export default function ProfileScreen() {
       )}
     </KeyboardAwareScrollView>
     <BajujuActionBar withBottomNav={profileComplete}>
-      <BajujuButton label={saving ? 'Salvataggio...' : profileComplete ? 'Salva modifiche' : 'Continua'} onPress={saveProfile} disabled={saving} />
+      <BajujuButton label={saving ? 'Salvataggio...' : profileComplete ? 'Salva modifiche' : 'Continua'} onPress={() => { void saveProfile(); }} disabled={saving} />
     </BajujuActionBar>
     {profileComplete ? <BajujuBottomNav active="profile" /> : null}
     </View>
@@ -2140,6 +2400,26 @@ const styles = StyleSheet.create({
   },
   bioInput: { minHeight: 70, textAlignVertical: 'top', paddingTop: 10 },
   bioCounter: { alignSelf: 'flex-end', marginTop: 4, fontFamily: 'FredokaMedium', fontSize: 11, color: BAJUJU_COLORS.muted },
+  wizardHeader: { marginTop: 8, marginBottom: 4 },
+  wizardStepText: { color: BAJUJU_COLORS.pink, fontFamily: BAJUJU_FONTS.bold, fontSize: 14, marginBottom: 8 },
+  wizardBarTrack: { height: 8, borderRadius: 4, backgroundColor: BAJUJU_COLORS.palePink, overflow: 'hidden' },
+  wizardBarFill: { height: 8, borderRadius: 4, backgroundColor: BAJUJU_COLORS.pink },
+  wizardTitle: { marginTop: 16, color: BAJUJU_COLORS.plum, fontFamily: BAJUJU_FONTS.bold, fontSize: 24, lineHeight: 30 },
+  wizardSubtitle: { marginTop: 4, color: BAJUJU_COLORS.muted, fontFamily: BAJUJU_FONTS.medium, fontSize: 15, lineHeight: 21 },
+  wizardChipWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  wizardChip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, paddingVertical: 10, borderRadius: 20, borderWidth: 1.5, borderColor: BAJUJU_COLORS.line, backgroundColor: '#FFFFFF' },
+  wizardChipIcon: { fontSize: 16 },
+  wizardChipText: { fontFamily: BAJUJU_FONTS.semiBold, fontSize: 15, color: BAJUJU_COLORS.plum },
+  wizardCountText: { marginTop: 14, color: BAJUJU_COLORS.muted, fontFamily: BAJUJU_FONTS.medium, fontSize: 13 },
+  wizardPhotoCenter: { alignItems: 'center', gap: 12, marginBottom: 16 },
+  wizardPhotoButton: { alignSelf: 'center' },
+  wizardPhotoBox: { width: 120, height: 120, borderRadius: 60 },
+  wizardDoneCard: { marginTop: 40, alignItems: 'center', gap: 12, padding: 24, borderRadius: 26, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: BAJUJU_COLORS.line },
+  wizardDoneTitle: { color: BAJUJU_COLORS.pink, fontFamily: BAJUJU_FONTS.bold, fontSize: 26, textAlign: 'center' },
+  wizardDoneText: { color: BAJUJU_COLORS.plum, fontFamily: BAJUJU_FONTS.medium, fontSize: 16, lineHeight: 23, textAlign: 'center' },
+  wizardLogout: { alignSelf: 'center', paddingVertical: 12, paddingHorizontal: 20 },
+  wizardLogoutText: { color: BAJUJU_COLORS.muted, fontFamily: BAJUJU_FONTS.semiBold, fontSize: 14, textDecorationLine: 'underline' },
+  interestHint: { fontFamily: BAJUJU_FONTS.regular, fontSize: 13, color: BAJUJU_COLORS.muted, marginTop: -4, marginBottom: 8 },
   interestWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 4 },
   interestChip: { paddingHorizontal: 12, paddingVertical: 7, borderRadius: 16, borderWidth: 1, borderColor: BAJUJU_COLORS.line, backgroundColor: '#FFFFFF' },
   interestChipSelected: { backgroundColor: BAJUJU_COLORS.pink, borderColor: BAJUJU_COLORS.pink },

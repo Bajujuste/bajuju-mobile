@@ -8,6 +8,7 @@ import { KeyboardState, runOnJS, useAnimatedKeyboard, useAnimatedReaction } from
 import { useBajujuPhotoPicker } from '../../src/components/useBajujuPhotoPicker';
 import {
   Alert,
+  Linking,
   Image,
   Modal,
   Platform,
@@ -82,6 +83,8 @@ type ActivityRow = {
   cover_url?: string | null;
   activity_image_url?: string | null;
   location_owner_id?: string | null;
+  latitude?: number | string | null;
+  longitude?: number | string | null;
 };
 
 type ParticipantRow = {
@@ -967,6 +970,30 @@ export default function ExperienceDetailScreen() {
     } finally {
       setReviewBusyUserId('');
     }
+  }
+
+  // Apre le indicazioni di Google Maps dalla posizione attuale al luogo dell'esperienza
+  // (stesso link del tasto "Guidami" della mappa).
+  function openDirections() {
+    if (!experience) return;
+    const lat = Number(eventLocation ? eventLocation.latitude : experience.latitude);
+    const lng = Number(eventLocation ? eventLocation.longitude : experience.longitude);
+    // Number(null) = 0: la posizione finta 0,0 viene scartata.
+    const hasCoords = Number.isFinite(lat) && Number.isFinite(lng) && !(lat === 0 && lng === 0);
+    const destination = hasCoords
+      ? `${lat},${lng}`
+      : [
+          eventLocation ? locationAddressLine(eventLocation) : meetingPlaceOneLine(experience.meeting_place),
+          eventLocation ? null : experience.city,
+        ]
+          .filter(Boolean)
+          .join(', ');
+    if (!destination) {
+      Alert.alert('Indirizzo mancante', 'Questa esperienza non ha un indirizzo da raggiungere.');
+      return;
+    }
+    const url = `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(destination)}`;
+    void Linking.openURL(url).catch(() => Alert.alert('Google Maps', 'Non riesco ad aprire Google Maps.'));
   }
 
   async function leaveExperience() {
@@ -2112,6 +2139,15 @@ export default function ExperienceDetailScreen() {
                     )}
                   </View>
                 )}
+                <Pressable
+                  style={styles.directionsButton}
+                  onPress={openDirections}
+                  accessibilityRole="button"
+                  accessibilityLabel="Guidami all’esperienza"
+                >
+                  <Ionicons name="navigate" size={18} color={C.white} />
+                  <Text style={styles.directionsButtonText}>Guidami all’esperienza</Text>
+                </Pressable>
               </View>
             </>
           )}
@@ -2477,6 +2513,21 @@ const styles = StyleSheet.create({
     borderColor: C.line,
     borderRadius: 18,
     paddingVertical: 11,
+  },
+  directionsButton: {
+    marginTop: 4,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    backgroundColor: BAJUJU_COLORS.pink,
+    borderRadius: 18,
+    paddingVertical: 13,
+  },
+  directionsButtonText: {
+    color: C.white,
+    fontFamily: BAJUJU_FONTS.bold,
+    fontSize: 15,
   },
   calendarButtonText: {
     color: BAJUJU_COLORS.pink,

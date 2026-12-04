@@ -13,6 +13,7 @@ import { OtaUpdatingNotice } from '../src/components/app/OtaUpdatingNotice';
 import { LegalAcceptanceGate } from '../src/components/app/LegalAcceptanceGate';
 import { SuspendedAccountGate } from '../src/components/app/SuspendedAccountGate';
 import { supabase } from '../src/lib/supabase';
+import { useAppAnnouncement } from '../src/utils/appAnnouncement';
 import { useAppUpdatePrompt } from '../src/utils/appUpdatePrompt';
 import { noteNotificationOpened, useOtaAutoUpdate } from '../src/utils/otaAutoUpdate';
 import { hasCompleteRequiredProfile } from '../src/utils/profileCompletion';
@@ -88,6 +89,7 @@ export default function RootLayout() {
   });
 
   useAppUpdatePrompt();
+  useAppAnnouncement();
   useOtaAutoUpdate();
 
   useEffect(() => {

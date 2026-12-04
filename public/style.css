@@ -38,6 +38,9 @@ a:focus-visible { outline: 3px solid var(--pink); outline-offset: 4px; border-ra
 .top .wrap { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .brand { display: inline-flex; align-items: center; gap: 10px; text-decoration: none; font-weight: 600; font-size: 22px; }
 .brand img { width: 40px; height: 40px; border-radius: 12px; }
+.ig { display: inline-flex; align-items: center; gap: 8px; padding: 10px 16px; border-radius: 999px; font-weight: 600; font-size: 15px; text-decoration: none; color: #FFFFFF; background: var(--pink); box-shadow: 0 6px 16px rgba(228, 63, 152, 0.25); white-space: nowrap; }
+.ig:hover { background: var(--pink-ink); }
+@media (max-width: 380px) { .ig { font-size: 14px; padding: 9px 12px; } }
 .back { text-decoration: none; font-weight: 500; color: var(--muted); font-size: 16px; }
 .back:hover { color: var(--ink); }
 

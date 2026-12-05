@@ -24,6 +24,8 @@ import { BajujuChatPhoto, BajujuChatPhotoButton } from '../../src/components/cha
 import { useBajujuMessageReactions } from '../../src/hooks/useBajujuMessageReactions';
 import { BajujuReactionChips, BajujuReactionPicker } from '../../src/components/chat/BajujuMessageReactions';
 import { CHAT_PHOTO_PLACEHOLDER, chatPhotoCaption } from '../../src/lib/bajujuChatPhotos';
+import { BajujuChatVoiceButton, BajujuChatVoiceMessage } from '../../src/components/chat/BajujuChatVoice';
+import { CHAT_VOICE_PLACEHOLDER, chatVoiceCaption } from '../../src/lib/bajujuChatVoice';
 import { effectiveAdminAsync } from '../../src/lib/adminViewMode';
 
 type ChatMessage = {
@@ -32,9 +34,13 @@ type ChatMessage = {
   sender_id: string;
   message: string;
   image_url?: string | null;
+  audio_url?: string | null;
+  audio_duration_ms?: number | null;
   created_at: string;
   read_at?: string | null;
 };
+
+const ADMIN_MESSAGE_COLUMNS = 'id,thread_id,sender_id,message,image_url,audio_url,audio_duration_ms,created_at,read_at';
 
 function formatMessageTime(value: string) {
   const date = new Date(value);
@@ -84,7 +90,7 @@ export default function AdminPrivateChatScreen() {
 
     const result = await supabase
       .from('admin_private_messages')
-      .select('id,thread_id,sender_id,message,image_url,created_at,read_at')
+      .select(ADMIN_MESSAGE_COLUMNS)
       .eq('thread_id', id)
       .order('created_at', { ascending: true })
       .limit(300);
@@ -271,9 +277,11 @@ export default function AdminPrivateChatScreen() {
     return existingId;
   }
 
-  async function sendMessage(imageUrl?: string) {
-    const clean = draft.trim() || (imageUrl ? CHAT_PHOTO_PLACEHOLDER : '');
-    if (!currentUserId || sending || !clean || (!imageUrl && !canSend)) return;
+  async function sendMessage(imageUrl?: string, voice?: { url: string; durationMs: number }) {
+    const clean = voice
+      ? CHAT_VOICE_PLACEHOLDER
+      : draft.trim() || (imageUrl ? CHAT_PHOTO_PLACEHOLDER : '');
+    if (!currentUserId || sending || !clean || (!imageUrl && !voice && !canSend)) return;
     setSending(true);
 
     try {
@@ -285,15 +293,16 @@ export default function AdminPrivateChatScreen() {
           sender_id: currentUserId,
           message: clean,
           ...(imageUrl ? { image_url: imageUrl } : {}),
+          ...(voice ? { audio_url: voice.url, audio_duration_ms: Math.round(voice.durationMs) } : {}),
         })
-        .select('id,thread_id,sender_id,message,image_url,created_at,read_at')
+        .select(ADMIN_MESSAGE_COLUMNS)
         .maybeSingle();
 
       if (insertResult.error || !insertResult.data?.id) {
         throw insertResult.error || new Error('Messaggio non inviato.');
       }
 
-      setDraft('');
+      if (!voice) setDraft('');
       await loadMessages(activeThreadId);
 
       const notifyResult = await supabase.functions.invoke('notify-admin-private-message', {
@@ -394,10 +403,18 @@ export default function AdminPrivateChatScreen() {
                         : 'Bajuju · Amministratore'}
                   </Text>
                   {item.image_url ? <BajujuChatPhoto uri={String(item.image_url)} onLongPress={openReactions} /> : null}
-                  {chatPhotoCaption(item.message, item.image_url) ? (
+                  {item.audio_url ? (
+                    <BajujuChatVoiceMessage
+                      uri={String(item.audio_url)}
+                      durationMs={item.audio_duration_ms}
+                      mine={mine}
+                      onLongPress={openReactions}
+                    />
+                  ) : null}
+                  {chatVoiceCaption(chatPhotoCaption(item.message, item.image_url), item.audio_url) ? (
                     <BajujuLinkText
                       style={[styles.messageText, mine && styles.mineMessageText]}
-                      text={chatPhotoCaption(item.message, item.image_url)}
+                      text={chatVoiceCaption(chatPhotoCaption(item.message, item.image_url), item.audio_url)}
                       linksEnabled={adminIds.has(String(item.sender_id || ''))}
                     />
                   ) : null}
@@ -443,6 +460,14 @@ export default function AdminPrivateChatScreen() {
           background={BAJUJU_COLORS.palePink}
           onUploaded={(url) => sendMessage(url)}
         />
+        <BajujuChatVoiceButton
+          userId={currentUserId}
+          disabled={sending}
+          color={BAJUJU_COLORS.brightPink}
+          background={BAJUJU_COLORS.palePink}
+          onRecorded={(url, durationMs) => sendMessage(undefined, { url, durationMs })}
+        />
+
         <TextInput
           value={draft}
           onChangeText={setDraft}

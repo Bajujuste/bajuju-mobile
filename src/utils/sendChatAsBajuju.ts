@@ -19,3 +19,20 @@ export async function sendChatAsBajuju(
   if (result.error) return { id: null, error: result.error.message };
   return { id: result.data ? String(result.data) : null, error: null };
 }
+
+/** Vocale dell'admin come "Bajuju" (stesse regole di sendChatAsBajuju). */
+export async function sendVoiceAsBajuju(
+  chat: 'activity' | 'group',
+  scopeId: string,
+  audioUrl: string,
+  durationMs: number
+): Promise<{ id: string | null; error: string | null }> {
+  const result = await supabase.rpc('bajuju_admin_send_voice_as_bajuju' as any, {
+    p_chat: chat,
+    p_scope_id: scopeId,
+    p_audio_url: audioUrl,
+    p_audio_duration_ms: Math.round(durationMs) || null,
+  });
+  if (result.error) return { id: null, error: result.error.message };
+  return { id: result.data ? String(result.data) : null, error: null };
+}

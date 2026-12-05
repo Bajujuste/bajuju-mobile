@@ -2,7 +2,7 @@
   "expo": {
     "name": "Bajuju",
     "slug": "bajuju-mobile",
-    "version": "1.0.4",
+    "version": "1.0.5",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "bajuju",
@@ -14,7 +14,7 @@
       "associatedDomains": [
         "applinks:bajuju.it"
       ],
-      "buildNumber": "11",
+      "buildNumber": "12",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false
       }
@@ -51,7 +51,7 @@
           ]
         }
       ],
-      "versionCode": 17
+      "versionCode": 18
     },
     "web": {
       "output": "static",
@@ -92,6 +92,12 @@
         "expo-location",
         {
           "locationWhenInUsePermission": "Bajuju usa la tua posizione per mostrarti persone ed eventi vicini."
+        }
+      ],
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "Bajuju usa il microfono per registrare i messaggi vocali nelle chat."
         }
       ]
     ],

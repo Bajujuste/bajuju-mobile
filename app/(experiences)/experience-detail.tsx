@@ -41,6 +41,7 @@ import { useChatLiveRefresh } from '../../src/hooks/useChatLiveRefresh';
 import { BajujuProfileButton } from '../../src/components/navigation/BajujuProfileButton';
 import { BajujuAdminRing } from '../../src/components/profile/BajujuAdminRing';
 import { useBajujuAdminIds } from '../../src/hooks/useBajujuAdminIds';
+import { chatJoinLeaveKind, chatJoinLeaveText } from '../../src/utils/chatJoinLeave';
 import { BajujuLinkText } from '../../src/components/chat/BajujuLinkText';
 import { BajujuChatPhoto, BajujuChatPhotoButton } from '../../src/components/chat/BajujuChatPhoto';
 import { useBajujuMessageReactions } from '../../src/hooks/useBajujuMessageReactions';
@@ -1957,6 +1958,21 @@ export default function ExperienceDetailScreen() {
                             const deleted = Boolean(item.deleted_at);
                             const id = String(item.id || '');
                             const openReactions = deleted || !id ? undefined : () => setReactingTo(id);
+                            const joinLeave = deleted ? null : chatJoinLeaveKind(messageText(item));
+
+                            if (joinLeave) {
+                              return (
+                                <View
+                                  key={item.id || `${userId}-${index}`}
+                                  style={[
+                                    styles.joinLeaveBubble,
+                                    joinLeave === 'join' ? styles.joinBubble : styles.leaveBubble,
+                                  ]}
+                                >
+                                  <Text style={styles.joinLeaveText}>{chatJoinLeaveText(messageText(item))}</Text>
+                                </View>
+                              );
+                            }
 
                             return (
                               <React.Fragment key={item.id || `${userId}-${index}`}>
@@ -2803,6 +2819,25 @@ const styles = StyleSheet.create({
     maxWidth: '85%',
     paddingHorizontal: 12,
     paddingVertical: 8,
+  },
+  joinLeaveBubble: {
+    alignSelf: 'center',
+    borderRadius: 18,
+    maxWidth: '85%',
+    paddingHorizontal: 14,
+    paddingVertical: 6,
+  },
+  joinBubble: {
+    backgroundColor: '#2E9E5B',
+  },
+  leaveBubble: {
+    backgroundColor: '#D64545',
+  },
+  joinLeaveText: {
+    fontFamily: F.semiBold,
+    color: C.white,
+    fontSize: 13,
+    textAlign: 'center',
   },
   messageBubbleMine: {
     alignSelf: 'flex-end',

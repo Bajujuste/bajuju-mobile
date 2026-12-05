@@ -42,11 +42,6 @@ function formatShareWhen(date?: string | null, time?: string | null) {
   return [formatShareDate(date), formatShareTime(time)].filter(Boolean).join(' alle ');
 }
 
-function capitalize(value?: string | null) {
-  const text = String(value || '').trim();
-  return text ? text.charAt(0).toUpperCase() + text.slice(1) : '';
-}
-
 type ShareGroupParams = {
   id?: string | null;
   name?: string | null;
@@ -56,6 +51,12 @@ type ShareGroupParams = {
 };
 
 export async function shareBajujuHome() {
+  if (Platform.OS === 'ios') {
+    // Su iPhone solo il link: così "Copia" copia il link e basta. L'anteprima del sito mostra il resto.
+    await Share.share({ url: BAJUJU_LINK });
+    return;
+  }
+
   await Share.share({
     title: 'Bajuju',
     message: `Bajuju - Dal Vivo è Meglio\nTrova persone per esperienze dal vivo.\n${BAJUJU_LINK}`,
@@ -64,28 +65,15 @@ export async function shareBajujuHome() {
 
 export async function shareBajujuExperience(params: ShareExperienceParams) {
   const title = params.title?.trim() || 'Esperienza Bajuju';
-  const category = capitalize(params.category);
-  const place = [params.city, params.province].filter(Boolean).join(', ');
-  const when = formatShareWhen(params.date, params.time);
   const id = String(params.id || params.activityId || '').trim();
   const eventLink = id
     ? `${BAJUJU_EVENT_LINK}/experience-detail?id=${encodeURIComponent(id)}`
     : BAJUJU_LINK;
 
-  // Le righe mancanti sono null; la riga vuota resta e stacca il motto dal resto.
-  const lines = [
-    `Guarda questa esperienza su Bajuju:`,
-    title,
-    category ? `Categoria: ${category}` : null,
-    place ? `Dove: ${place}` : null,
-    when ? `Quando: ${when}` : null,
-    '',
-    'Dal Vivo è Meglio',
-  ].filter((line) => line !== null);
-
   if (Platform.OS === 'ios') {
-    // Su iOS il link va in url: Facebook lo usa per la card con foto e titolo, WhatsApp mostra anche il testo.
-    await Share.share({ title, message: lines.join('\n'), url: eventLink });
+    // Su iPhone solo il link in url: "Copia" copia il link e basta, Facebook e WhatsApp creano
+    // la card con foto, titolo, luogo e data dalla pagina bajuju.it.
+    await Share.share({ url: eventLink });
     return;
   }
 
@@ -97,24 +85,14 @@ export async function shareBajujuExperience(params: ShareExperienceParams) {
 
 export async function shareBajujuGroup(params: ShareGroupParams) {
   const name = params.name?.trim() || 'Gruppo Bajuju';
-  const category = capitalize(params.category);
-  const place = [params.city, params.province].filter(Boolean).join(', ');
   const id = String(params.id || '').trim();
   const groupLink = id
     ? `${BAJUJU_GROUP_LINK}/group-detail?id=${encodeURIComponent(id)}`
     : BAJUJU_LINK;
 
-  const lines = [
-    'Guarda questo gruppo su Bajuju:',
-    name,
-    category ? `Categoria: ${category}` : null,
-    place ? `Dove: ${place}` : null,
-    '',
-    'Dal Vivo è Meglio',
-  ].filter((line) => line !== null);
-
   if (Platform.OS === 'ios') {
-    await Share.share({ title: name, message: lines.join('\n'), url: groupLink });
+    // Su iPhone solo il link: "Copia" copia il link e basta.
+    await Share.share({ url: groupLink });
     return;
   }
 

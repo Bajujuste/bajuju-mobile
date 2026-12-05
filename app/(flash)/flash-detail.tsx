@@ -5,7 +5,9 @@ import { supabase } from '../../src/lib/supabase';
 import { KeyboardAwareScrollView } from '../../src/components/KeyboardAwareScrollView';
 import { useChatLiveRefresh } from '../../src/hooks/useChatLiveRefresh';
 import { useBajujuAdminIds } from '../../src/hooks/useBajujuAdminIds';
-import { ADMIN_AS_BAJUJU_HINT, sendChatAsBajuju } from '../../src/utils/sendChatAsBajuju';
+import { ADMIN_AS_BAJUJU_HINT, sendChatAsBajuju, sendVoiceAsBajuju } from '../../src/utils/sendChatAsBajuju';
+import { BajujuChatVoiceButton, BajujuChatVoiceMessage } from '../../src/components/chat/BajujuChatVoice';
+import { CHAT_VOICE_PLACEHOLDER, chatVoiceCaption } from '../../src/lib/bajujuChatVoice';
 import { BajujuLinkText } from '../../src/components/chat/BajujuLinkText';
 import { BajujuChatPhoto, BajujuChatPhotoButton } from '../../src/components/chat/BajujuChatPhoto';
 import { CHAT_PHOTO_PLACEHOLDER, chatPhotoCaption } from '../../src/lib/bajujuChatPhotos';
@@ -314,10 +316,12 @@ export default function FlashDetailScreen() {
 
   useChatLiveRefresh(flashId && canUseChat ? () => void loadMessages(flashId) : null);
 
-  async function sendChatMessage(imageUrl?: string) {
+  async function sendChatMessage(imageUrl?: string, voice?: { url: string; durationMs: number }) {
     if (!flashId || sendingMessage) return;
 
-    const cleanMessage = newMessage.trim() || (imageUrl ? CHAT_PHOTO_PLACEHOLDER : '');
+    const cleanMessage = voice
+      ? CHAT_VOICE_PLACEHOLDER
+      : newMessage.trim() || (imageUrl ? CHAT_PHOTO_PLACEHOLDER : '');
 
     if (!cleanMessage) return;
 
@@ -339,13 +343,16 @@ export default function FlashDetailScreen() {
 
     try {
       const insertError = writesAsBajuju
-        ? (await sendChatAsBajuju('activity', flashId, cleanMessage, imageUrl)).error
+        ? voice
+          ? (await sendVoiceAsBajuju('activity', flashId, voice.url, voice.durationMs)).error
+          : (await sendChatAsBajuju('activity', flashId, cleanMessage, imageUrl)).error
         : (
             await supabase.from('activity_messages').insert({
               activity_id: flashId,
               sender_id: currentUserId,
               message: cleanMessage,
               ...(imageUrl ? { image_url: imageUrl } : {}),
+              ...(voice ? { audio_url: voice.url, audio_duration_ms: Math.round(voice.durationMs) } : {}),
             })
           ).error?.message || null;
 
@@ -356,7 +363,7 @@ export default function FlashDetailScreen() {
         return;
       }
 
-      setNewMessage('');
+      if (!voice) setNewMessage('');
       await loadMessages(flashId);
     } catch (error: unknown) {
       const message =
@@ -503,10 +510,17 @@ export default function FlashDetailScreen() {
                 >
                   <Text style={styles.messageAuthor}>{profileName(profile)}</Text>
                   {!deleted && item.image_url ? <BajujuChatPhoto uri={String(item.image_url)} onLongPress={openReactions} /> : null}
-                  {deleted || chatPhotoCaption(messageText(item), item.image_url) ? (
+                  {!deleted && item.audio_url ? (
+                    <BajujuChatVoiceMessage
+                      uri={String(item.audio_url)}
+                      durationMs={item.audio_duration_ms}
+                      onLongPress={openReactions}
+                    />
+                  ) : null}
+                  {deleted || chatVoiceCaption(chatPhotoCaption(messageText(item), item.image_url), item.audio_url) ? (
                     <BajujuLinkText
                       style={[styles.messageText, deleted && styles.messageTextDeleted]}
-                      text={deleted ? 'Messaggio eliminato' : chatPhotoCaption(messageText(item), item.image_url)}
+                      text={deleted ? 'Messaggio eliminato' : chatVoiceCaption(chatPhotoCaption(messageText(item), item.image_url), item.audio_url)}
                       linksEnabled={!deleted && adminIds.has(senderId)}
                     />
                   ) : null}
@@ -558,6 +572,16 @@ export default function FlashDetailScreen() {
                     onUploaded={(url) => sendChatMessage(url)}
                   />
                 ) : null}
+                {currentUserId ? (
+                  <BajujuChatVoiceButton
+                    userId={currentUserId}
+                    disabled={sendingMessage}
+                    color="#E43F98"
+                    background="#FFDDEB"
+                    onRecorded={(url, durationMs) => sendChatMessage(undefined, { url, durationMs })}
+                  />
+                ) : null}
+
                 <Pressable
                   style={[
                     styles.button,

@@ -19,7 +19,9 @@ import { BajujuLinkText } from '../chat/BajujuLinkText';
 import { BajujuChatPhoto, BajujuChatPhotoButton } from '../chat/BajujuChatPhoto';
 import { CHAT_PHOTO_PLACEHOLDER, chatPhotoCaption } from '../../lib/bajujuChatPhotos';
 import { supabase } from '../../lib/supabase';
-import { ADMIN_AS_BAJUJU_HINT, sendChatAsBajuju } from '../../utils/sendChatAsBajuju';
+import { ADMIN_AS_BAJUJU_HINT, sendChatAsBajuju, sendVoiceAsBajuju } from '../../utils/sendChatAsBajuju';
+import { BajujuChatVoiceButton, BajujuChatVoiceMessage } from '../chat/BajujuChatVoice';
+import { CHAT_VOICE_PLACEHOLDER, chatVoiceCaption } from '../../lib/bajujuChatVoice';
 import { useBajujuAuthorProfiles } from '../../hooks/useBajujuAuthorProfiles';
 import { useBajujuMessageReactions } from '../../hooks/useBajujuMessageReactions';
 import { BajujuReactionChips, BajujuReactionPicker } from '../chat/BajujuMessageReactions';
@@ -36,9 +38,13 @@ type GroupMessageRow = {
   user_id?: string | null;
   message?: string | null;
   image_url?: string | null;
+  audio_url?: string | null;
+  audio_duration_ms?: number | null;
   created_at?: string | null;
   deleted_at?: string | null;
 };
+
+const GROUP_MESSAGE_COLUMNS = 'id,group_id,user_id,message,image_url,audio_url,audio_duration_ms,created_at,deleted_at';
 
 type Props = {
   groupId: string;
@@ -133,7 +139,7 @@ export function BajujuGroupChat({ groupId, currentUserId, canUseChat, members, s
     try {
       const result = await supabase
         .from('group_messages')
-        .select('id,group_id,user_id,message,image_url,created_at,deleted_at')
+        .select(GROUP_MESSAGE_COLUMNS)
         .eq('group_id', groupId)
         .order('created_at', { ascending: false })
         .limit(PAGE_SIZE);
@@ -158,7 +164,7 @@ export function BajujuGroupChat({ groupId, currentUserId, canUseChat, members, s
 
     const result = await supabase
       .from('group_messages')
-      .select('id,group_id,user_id,message,image_url,created_at,deleted_at')
+      .select(GROUP_MESSAGE_COLUMNS)
       .eq('group_id', groupId)
       .order('created_at', { ascending: false })
       .limit(PAGE_SIZE);
@@ -187,7 +193,7 @@ export function BajujuGroupChat({ groupId, currentUserId, canUseChat, members, s
     try {
       const result = await supabase
         .from('group_messages')
-        .select('id,group_id,user_id,message,image_url,created_at,deleted_at')
+        .select(GROUP_MESSAGE_COLUMNS)
         .eq('group_id', groupId)
         .lt('created_at', oldestCreatedAt)
         .order('created_at', { ascending: false })
@@ -264,16 +270,20 @@ export function BajujuGroupChat({ groupId, currentUserId, canUseChat, members, s
 
   useChatLiveRefresh(groupId && canUseChat ? () => void refreshLatest() : null);
 
-  async function sendMessage(imageUrl?: string) {
-    const cleanMessage = draft.trim() || (imageUrl ? CHAT_PHOTO_PLACEHOLDER : '');
+  async function sendMessage(imageUrl?: string, voice?: { url: string; durationMs: number }) {
+    const cleanMessage = voice
+      ? CHAT_VOICE_PLACEHOLDER
+      : draft.trim() || (imageUrl ? CHAT_PHOTO_PLACEHOLDER : '');
     if (!groupId || !currentUserId || !canUseChat || !cleanMessage || sending) return;
 
     setSending(true);
     try {
       if (sendAsBajuju) {
-        const sent = await sendChatAsBajuju('group', groupId, cleanMessage, imageUrl);
+        const sent = voice
+          ? await sendVoiceAsBajuju('group', groupId, voice.url, voice.durationMs)
+          : await sendChatAsBajuju('group', groupId, cleanMessage, imageUrl);
         if (sent.error) throw new Error(sent.error);
-        setDraft('');
+        if (!voice) setDraft('');
         atBottomRef.current = true;
         setAtBottom(true);
         await refreshLatest();
@@ -285,13 +295,14 @@ export function BajujuGroupChat({ groupId, currentUserId, canUseChat, members, s
             user_id: currentUserId,
             message: cleanMessage,
             ...(imageUrl ? { image_url: imageUrl } : {}),
+            ...(voice ? { audio_url: voice.url, audio_duration_ms: Math.round(voice.durationMs) } : {}),
           })
-          .select('id,group_id,user_id,message,image_url,created_at,deleted_at')
+          .select(GROUP_MESSAGE_COLUMNS)
           .single();
 
         if (result.error) throw result.error;
 
-        setDraft('');
+        if (!voice) setDraft('');
         atBottomRef.current = true;
         setAtBottom(true);
         setMessages((current) => mergeMessages(current, [result.data as GroupMessageRow]));
@@ -334,7 +345,8 @@ export function BajujuGroupChat({ groupId, currentUserId, canUseChat, members, s
               return;
             }
             setMessages((current) =>
-              mergeMessages(current, [{ ...row, message: '', image_url: null, deleted_at: new Date().toISOString() }])
+              mergeMessages(current, [{ ...row, message: '', image_url: null, audio_url: null, deleted_at: new Date().toISOString() }])
+
             );
           })();
         },
@@ -454,10 +466,18 @@ export function BajujuGroupChat({ groupId, currentUserId, canUseChat, members, s
                       >
                         <Text style={[styles.senderName, mine && styles.senderNameMine]}>{senderName}</Text>
                         {!deleted && row.image_url ? <BajujuChatPhoto uri={String(row.image_url)} onLongPress={openReactions} /> : null}
-                        {deleted || chatPhotoCaption(row.message, row.image_url) ? (
+                        {!deleted && row.audio_url ? (
+                          <BajujuChatVoiceMessage
+                            uri={String(row.audio_url)}
+                            durationMs={row.audio_duration_ms}
+                            mine={mine}
+                            onLongPress={openReactions}
+                          />
+                        ) : null}
+                        {deleted || chatVoiceCaption(chatPhotoCaption(row.message, row.image_url), row.audio_url) ? (
                           <BajujuLinkText
                             style={[styles.messageText, mine && styles.messageTextMine, deleted && styles.messageTextDeleted]}
-                            text={deleted ? 'Messaggio eliminato' : chatPhotoCaption(row.message, row.image_url)}
+                            text={deleted ? 'Messaggio eliminato' : chatVoiceCaption(chatPhotoCaption(row.message, row.image_url), row.audio_url)}
                             linksEnabled={!deleted && adminIds.has(senderId)}
                           />
                         ) : null}
@@ -505,6 +525,13 @@ export function BajujuGroupChat({ groupId, currentUserId, canUseChat, members, s
             color={BAJUJU_COLORS.brightPink}
             background={BAJUJU_COLORS.palePink}
             onUploaded={(url) => sendMessage(url)}
+          />
+          <BajujuChatVoiceButton
+            userId={currentUserId}
+            disabled={sending}
+            color={BAJUJU_COLORS.brightPink}
+            background={BAJUJU_COLORS.palePink}
+            onRecorded={(url, durationMs) => sendMessage(undefined, { url, durationMs })}
           />
           <TextInput
             value={draft}

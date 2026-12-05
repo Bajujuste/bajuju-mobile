@@ -54,7 +54,9 @@ import { BajujuCancelEventModal } from '../../src/components/experiences/BajujuC
 import { BajujuLeaveEventModal } from '../../src/components/experiences/BajujuLeaveEventModal';
 import { BajujuWalkTogetherCard } from '../../src/components/experiences/BajujuWalkTogetherCard';
 import { BajujuRemoveParticipantModal } from '../../src/components/experiences/BajujuRemoveParticipantModal';
-import { ADMIN_AS_BAJUJU_HINT, sendChatAsBajuju } from '../../src/utils/sendChatAsBajuju';
+import { ADMIN_AS_BAJUJU_HINT, sendChatAsBajuju, sendVoiceAsBajuju } from '../../src/utils/sendChatAsBajuju';
+import { BajujuChatVoiceButton, BajujuChatVoiceMessage } from '../../src/components/chat/BajujuChatVoice';
+import { CHAT_VOICE_PLACEHOLDER, chatVoiceCaption } from '../../src/lib/bajujuChatVoice';
 import { effectiveAdminAsync } from '../../src/lib/adminViewMode';
 import { meetingPlaceOneLine, splitMeetingPlace } from '../../src/utils/meetingPlace';
 
@@ -148,6 +150,8 @@ type MessageRow = {
   content?: string | null;
   body?: string | null;
   image_url?: string | null;
+  audio_url?: string | null;
+  audio_duration_ms?: number | null;
   created_at?: string | null;
   deleted_at?: string | null;
 };
@@ -1065,10 +1069,12 @@ export default function ExperienceDetailScreen() {
     setCancelModalOpen(true);
   }
 
-  async function sendChatMessage(imageUrl?: string) {
+  async function sendChatMessage(imageUrl?: string, voice?: { url: string; durationMs: number }) {
     if (!experienceId || sendingMessage) return;
 
-    const cleanMessage = newMessage.trim() || (imageUrl ? CHAT_PHOTO_PLACEHOLDER : '');
+    const cleanMessage = voice
+      ? CHAT_VOICE_PLACEHOLDER
+      : newMessage.trim() || (imageUrl ? CHAT_PHOTO_PLACEHOLDER : '');
 
     if (!cleanMessage) return;
 
@@ -1090,13 +1096,16 @@ export default function ExperienceDetailScreen() {
 
     try {
       const insertError = writesAsBajuju
-        ? (await sendChatAsBajuju('activity', experienceId, cleanMessage, imageUrl)).error
+        ? voice
+          ? (await sendVoiceAsBajuju('activity', experienceId, voice.url, voice.durationMs)).error
+          : (await sendChatAsBajuju('activity', experienceId, cleanMessage, imageUrl)).error
         : (
             await supabase.from('activity_messages').insert({
               activity_id: experienceId,
               sender_id: currentUserId,
               message: cleanMessage,
               ...(imageUrl ? { image_url: imageUrl } : {}),
+              ...(voice ? { audio_url: voice.url, audio_duration_ms: Math.round(voice.durationMs) } : {}),
             })
           ).error?.message || null;
 
@@ -1107,7 +1116,8 @@ export default function ExperienceDetailScreen() {
         return;
       }
 
-      setNewMessage('');
+      // Un vocale non consuma il testo eventualmente già scritto nel campo.
+      if (!voice) setNewMessage('');
       // Dopo l'invio si torna in fondo al riquadro per vedere il proprio messaggio.
       chatAtBottomRef.current = true;
       setChatAtBottom(true);
@@ -2010,10 +2020,18 @@ export default function ExperienceDetailScreen() {
                               >
                                 <Text style={[styles.messageAuthor, isMine && styles.messageAuthorMine]}>{name}</Text>
                                 {!deleted && item.image_url ? <BajujuChatPhoto uri={String(item.image_url)} onLongPress={openReactions} /> : null}
-                                {deleted || chatPhotoCaption(messageText(item), item.image_url) ? (
+                                {!deleted && item.audio_url ? (
+                                  <BajujuChatVoiceMessage
+                                    uri={String(item.audio_url)}
+                                    durationMs={item.audio_duration_ms}
+                                    mine={Boolean(isMine)}
+                                    onLongPress={openReactions}
+                                  />
+                                ) : null}
+                                {deleted || chatVoiceCaption(chatPhotoCaption(messageText(item), item.image_url), item.audio_url) ? (
                                   <BajujuLinkText
                                     style={[styles.messageBody, isMine && styles.messageBodyMine, deleted && styles.messageBodyDeleted]}
-                                    text={deleted ? 'Messaggio eliminato' : chatPhotoCaption(messageText(item), item.image_url)}
+                                    text={deleted ? 'Messaggio eliminato' : chatVoiceCaption(chatPhotoCaption(messageText(item), item.image_url), item.audio_url)}
                                     linksEnabled={!deleted && adminIds.has(userId)}
                                   />
                                 ) : null}
@@ -2085,6 +2103,16 @@ export default function ExperienceDetailScreen() {
                             onUploaded={(url) => sendChatMessage(url)}
                           />
                         ) : null}
+                        {currentUserId ? (
+                          <BajujuChatVoiceButton
+                            userId={currentUserId}
+                            disabled={sendingMessage}
+                            color={BAJUJU_COLORS.brightPink}
+                            background={BAJUJU_COLORS.palePink}
+                            onRecorded={(url, durationMs) => sendChatMessage(undefined, { url, durationMs })}
+                          />
+                        ) : null}
+
                         <TextInput
                           value={newMessage}
                           onChangeText={setNewMessage}

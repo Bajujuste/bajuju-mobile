@@ -53,7 +53,7 @@ type ShareGroupParams = {
 export async function shareBajujuHome() {
   if (Platform.OS === 'ios') {
     // Su iPhone solo il link: così "Copia" copia il link e basta. L'anteprima del sito mostra il resto.
-    await Share.share({ url: BAJUJU_LINK });
+    await Share.share({ message: BAJUJU_LINK });
     return;
   }
 
@@ -71,9 +71,9 @@ export async function shareBajujuExperience(params: ShareExperienceParams) {
     : BAJUJU_LINK;
 
   if (Platform.OS === 'ios') {
-    // Su iPhone solo il link in url: "Copia" copia il link e basta, Facebook e WhatsApp creano
-    // la card con foto, titolo, luogo e data dalla pagina bajuju.it.
-    await Share.share({ url: eventLink });
+    // Su iPhone il link va come testo (message), non come url: con solo url WhatsApp mandava
+    // l'anteprima con "www.bajuju.it" invece del link dell'evento. Così "Copia" copia il link.
+    await Share.share({ message: eventLink });
     return;
   }
 
@@ -92,7 +92,7 @@ export async function shareBajujuGroup(params: ShareGroupParams) {
 
   if (Platform.OS === 'ios') {
     // Su iPhone solo il link: "Copia" copia il link e basta.
-    await Share.share({ url: groupLink });
+    await Share.share({ message: groupLink });
     return;
   }
 

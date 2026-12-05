@@ -1,5 +1,5 @@
 -- Gruppi grandi (più di 10 iscritti oltre al proprietario) passati a Bajuju quando il proprietario
--- elimina l'account: restano attivi ma nascosti dalla lista Gruppi finché un Admin non li rimostra.
+-- elimina il gruppo o il proprio account: restano attivi ma nascosti dalla lista Gruppi finché un Admin non li rimostra.
 alter table public.groups add column if not exists hidden_from_list boolean not null default false;
 
 create or replace function private.bajuju_transfer_owned_groups_to_admin()
@@ -55,6 +55,11 @@ declare
   viewer_id uuid := (select auth.uid());
 begin
   if viewer_id is null then
+    return new;
+  end if;
+
+  -- Passaggio a Bajuju fatto da public.bajuju_owner_delete_group.
+  if current_setting('bajuju.owner_handover', true) = 'on' then
     return new;
   end if;
 
@@ -171,3 +176,62 @@ as $function$
   order by r.distance_km asc nulls last, r.created_at desc
   limit greatest(1, least(coalesce(p_limit, 60), 100));
 $function$;
+
+
+-- Il proprietario elimina il proprio gruppo (menù ··· della pagina gruppo).
+-- Più di 10 iscritti oltre a lui: il gruppo passa all'admin principale Bajuju, nascosto dalla
+-- lista Gruppi, e il proprietario ne esce. Altrimenti il gruppo viene eliminato.
+create or replace function public.bajuju_owner_delete_group(p_group_id uuid)
+ returns text
+ language plpgsql
+ security definer
+ set search_path to 'public', 'pg_temp'
+as $function$
+declare
+  viewer_id uuid := (select auth.uid());
+  g public.groups%rowtype;
+  admin_id uuid;
+  other_members integer;
+begin
+  if viewer_id is null then
+    raise exception 'Accedi per eliminare il gruppo.';
+  end if;
+
+  select * into g from public.groups where id = p_group_id for update;
+  if not found then
+    raise exception 'Gruppo non trovato.';
+  end if;
+  if g.owner_id is distinct from viewer_id then
+    raise exception 'Solo il proprietario può eliminare il gruppo.';
+  end if;
+
+  select count(*) into other_members
+  from public.group_members m
+  where m.group_id = g.id and m.user_id <> viewer_id;
+
+  if other_members > 10 and g.status = 'active' then
+    admin_id := public.bajuju_main_admin_id();
+    if admin_id is null or admin_id = viewer_id then
+      raise exception 'Non è possibile passare il gruppo a Bajuju in questo momento.';
+    end if;
+
+    perform set_config('bajuju.owner_handover', 'on', true);
+    update public.groups
+       set owner_id = admin_id,
+           transferred_to_bajuju_at = now(),
+           hidden_from_list = true,
+           updated_at = now()
+     where id = g.id;
+    perform set_config('bajuju.owner_handover', 'off', true);
+
+    delete from public.group_members where group_id = g.id and user_id = viewer_id;
+    return 'transferred';
+  end if;
+
+  delete from public.groups where id = g.id;
+  return 'deleted';
+end;
+$function$;
+
+revoke all on function public.bajuju_owner_delete_group(uuid) from public, anon;
+grant execute on function public.bajuju_owner_delete_group(uuid) to authenticated;

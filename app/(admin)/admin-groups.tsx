@@ -225,7 +225,7 @@ export default function AdminGroupsScreen() {
           <>
             <Text style={styles.sectionTitle}>Passati a Bajuju e nascosti</Text>
             <Text style={styles.sectionHint}>
-              Gruppi con più di 10 iscritti il cui proprietario ha eliminato l’account. Aprili e usa “Mostra nella lista Gruppi” per farli rivedere a tutti.
+              Gruppi con più di 10 iscritti che il proprietario ha eliminato (o ha eliminato l’account). Aprili e usa “Mostra nella lista Gruppi” per farli rivedere a tutti.
             </Text>
             {hiddenItems.map((item) => (
               <Pressable

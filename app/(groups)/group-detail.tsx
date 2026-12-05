@@ -731,6 +731,38 @@ export default function GroupDetailScreen() {
     );
   }
 
+  function confirmOwnerDeleteGroup() {
+    if (!groupId || manageBusy) return;
+
+    Alert.alert(
+      'Eliminare il gruppo?',
+      'Se il gruppo ha più di 10 iscritti non viene cancellato: passa a Bajuju e tu ne esci. Altrimenti viene eliminato definitivamente.',
+      [
+        { text: 'Annulla', style: 'cancel' },
+        {
+          text: 'Elimina gruppo',
+          style: 'destructive',
+          onPress: () => {
+            void (async () => {
+              setManageBusy(true);
+              try {
+                const result = await supabase.rpc('bajuju_owner_delete_group' as any, { p_group_id: groupId });
+                if (result.error) throw result.error;
+                if (result.data === 'transferred') {
+                  Alert.alert('Gruppo passato a Bajuju', 'Il gruppo aveva più di 10 iscritti: ora lo gestisce Bajuju.');
+                }
+                router.replace('/groups' as any);
+              } catch (error: any) {
+                Alert.alert('Eliminazione non riuscita', String(error?.message || 'Riprova tra poco.'));
+                setManageBusy(false);
+              }
+            })();
+          },
+        },
+      ]
+    );
+  }
+
   async function toggleHiddenFromList() {
     if (!isAdmin || !groupId || manageBusy || !group) return;
     const nextHidden = group.hidden_from_list !== true;
@@ -1250,7 +1282,7 @@ export default function GroupDetailScreen() {
               </View>
             ) : (
               <Text style={styles.ownerRuleText}>
-                Il creatore può modificare copertina e descrizione. Nome, proprietà ed eliminazione sono riservati agli Admin.
+                Il creatore può modificare copertina e descrizione e può eliminare il gruppo dal menù ···. Nome e proprietà sono riservati agli Admin.
               </Text>
             )}
             </>
@@ -1497,6 +1529,20 @@ export default function GroupDetailScreen() {
             >
               <Ionicons name="image-outline" size={20} color={BAJUJU_COLORS.pink} />
               <Text style={styles.menuItemText}>{coverUrl ? 'Cambia foto copertina' : 'Aggiungi foto copertina'}</Text>
+            </Pressable>
+          ) : null}
+
+          {isOwner && !isAdmin ? (
+            <Pressable
+              style={[styles.menuItem, manageBusy && styles.disabled]}
+              disabled={manageBusy}
+              onPress={() => {
+                setMenuOpen(false);
+                confirmOwnerDeleteGroup();
+              }}
+            >
+              <Ionicons name="trash-outline" size={20} color="#B82424" />
+              <Text style={[styles.menuItemText, { color: '#B82424' }]}>Elimina gruppo</Text>
             </Pressable>
           ) : null}
         </View>

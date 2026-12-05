@@ -51,6 +51,7 @@ import { CHAT_PHOTO_PLACEHOLDER, chatPhotoCaption } from '../../src/lib/bajujuCh
 import { loadPromotedEventIds } from '../../src/lib/promotedEvents';
 import { useBajujuAuthorProfiles } from '../../src/hooks/useBajujuAuthorProfiles';
 import { BajujuCancelEventModal } from '../../src/components/experiences/BajujuCancelEventModal';
+import { BajujuLeaveEventModal } from '../../src/components/experiences/BajujuLeaveEventModal';
 import { BajujuWalkTogetherCard } from '../../src/components/experiences/BajujuWalkTogetherCard';
 import { BajujuRemoveParticipantModal } from '../../src/components/experiences/BajujuRemoveParticipantModal';
 import { ADMIN_AS_BAJUJU_HINT, sendChatAsBajuju } from '../../src/utils/sendChatAsBajuju';
@@ -405,6 +406,7 @@ export default function ExperienceDetailScreen() {
 
   const canEditExperience = isOrganizer || isCurrentUserAdmin;
   const [cancelModalOpen, setCancelModalOpen] = useState(false);
+  const [leaveModalOpen, setLeaveModalOpen] = useState(false);
   const [removeTarget, setRemoveTarget] = useState<{ userId: string; name: string } | null>(null);
   // Evento promozionale Bajuju: il numero di iscritti non si mostra (solo organizzatore e admin lo vedono).
   const [isPromoted, setIsPromoted] = useState(false);
@@ -997,12 +999,33 @@ export default function ExperienceDetailScreen() {
     void Linking.openURL(url).catch(() => Alert.alert('Google Maps', 'Non riesco ad aprire Google Maps.'));
   }
 
-  async function leaveExperience() {
+  async function leaveExperience(goodbye: string) {
     if (!experienceId || !currentUserId || leaving || isOrganizer) return;
 
     setLeaving(true);
 
     try {
+      // Prima il saluto in chat (dopo l'uscita non si può più scrivere).
+      const cleanGoodbye = goodbye.trim();
+      const sent = await supabase.from('activity_messages').insert({
+        activity_id: experienceId,
+        sender_id: currentUserId,
+        message: cleanGoodbye,
+      });
+
+      if (sent.error) {
+        Alert.alert('Messaggio non inviato', sent.error.message);
+        return;
+      }
+
+      if (Platform.OS !== 'web') {
+        void supabase.functions
+          .invoke('send-bajuju-chat-push', { body: { activityId: experienceId, message: cleanGoodbye } })
+          .catch(() => {
+            console.log('Push chat non disponibile.');
+          });
+      }
+
       const result = await supabase
         .from('activity_participants')
         .delete()
@@ -1016,6 +1039,7 @@ export default function ExperienceDetailScreen() {
         return;
       }
 
+      setLeaveModalOpen(false);
       await loadParticipants(experienceId, experience);
       await loadMessages(experienceId);
 
@@ -2187,7 +2211,7 @@ export default function ExperienceDetailScreen() {
                 </View>
                 <Pressable
                   style={[styles.secondaryButton, leaving && styles.buttonDisabled]}
-                  onPress={leaveExperience}
+                  onPress={() => setLeaveModalOpen(true)}
                   disabled={leaving}
                 >
                   <Text style={styles.secondaryButtonText}>
@@ -2325,6 +2349,13 @@ export default function ExperienceDetailScreen() {
           void loadParticipants(experienceId, experience);
           void loadMessages(experienceId);
         }}
+      />
+
+      <BajujuLeaveEventModal
+        visible={leaveModalOpen}
+        saving={leaving}
+        onClose={() => setLeaveModalOpen(false)}
+        onConfirm={(message) => void leaveExperience(message)}
       />
 
       <BajujuCancelEventModal
@@ -2831,7 +2862,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#2E9E5B',
   },
   leaveBubble: {
-    backgroundColor: '#D64545',
+    backgroundColor: '#8E8E93',
   },
   joinLeaveText: {
     fontFamily: F.semiBold,

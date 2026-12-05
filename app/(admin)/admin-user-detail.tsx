@@ -4,7 +4,6 @@ import {
   ActivityIndicator,
   Alert,
   Image,
-  Modal,
   Pressable,
   RefreshControl,
   StyleSheet,
@@ -31,6 +30,7 @@ import {
 } from '../../src/utils/organizerGrade';
 import { KeyboardAwareScrollView } from '../../src/components/KeyboardAwareScrollView';
 import { BajujuBackButton } from '../../src/components/navigation/BajujuBackButton';
+import { BajujuPhotoViewer } from '../../src/components/chat/BajujuPhotoViewer';
 
 type LooseRow = Record<string, any>;
 
@@ -1136,21 +1136,10 @@ export default function AdminUserDetailScreen() {
       ) : null}
       </KeyboardAwareScrollView>
 
-      <Modal
-        visible={photoPreviewOpen && Boolean(photoUrl)}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setPhotoPreviewOpen(false)}
-      >
-        <Pressable style={styles.photoModalBackdrop} onPress={() => setPhotoPreviewOpen(false)}>
-          <Pressable style={styles.photoModalContent} onPress={() => {}}>
-            <Image source={{ uri: photoUrl }} style={styles.photoModalImage} resizeMode="contain" />
-            <Pressable style={styles.photoModalClose} onPress={() => setPhotoPreviewOpen(false)}>
-              <Text style={styles.photoModalCloseText}>Chiudi</Text>
-            </Pressable>
-          </Pressable>
-        </Pressable>
-      </Modal>
+      <BajujuPhotoViewer
+        uri={photoPreviewOpen && photoUrl ? photoUrl : null}
+        onClose={() => setPhotoPreviewOpen(false)}
+      />
     </>
   );
 }
@@ -1266,37 +1255,6 @@ const styles = StyleSheet.create({
     color: '#7b4a00',
     fontSize: 12,
     lineHeight: 18,
-    fontFamily: 'FredokaBold',
-  },
-  photoModalBackdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.92)',
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: 18,
-  },
-  photoModalContent: {
-    width: '100%',
-    height: '88%',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  photoModalImage: {
-    width: '100%',
-    height: '88%',
-  },
-  photoModalClose: {
-    marginTop: 14,
-    minWidth: 120,
-    alignItems: 'center',
-    borderRadius: 999,
-    paddingVertical: 11,
-    paddingHorizontal: 18,
-    backgroundColor: '#ffffff',
-  },
-  photoModalCloseText: {
-    color: '#4B0C2D',
-    fontSize: 14,
     fontFamily: 'FredokaBold',
   },
   profileSubtitle: {

@@ -1,2 +1,2 @@
-2026-12-05 build 1.0.5
-Nuova build 1.0.5: codice di oggi dentro il pacchetto store (nuovi iscritti partono aggiornati) + modulo audio per i vocali; Android 18, iOS 12 [ios-only]
+2026-12-05 build 1.0.5 (iOS 13)
+Rifatta build 1.0.5 con react-native-keyboard-controller (tastiera che non copre i campi); Android 18, iOS 13 [ios-only]

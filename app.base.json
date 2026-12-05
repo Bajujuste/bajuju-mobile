@@ -14,7 +14,7 @@
       "associatedDomains": [
         "applinks:bajuju.it"
       ],
-      "buildNumber": "12",
+      "buildNumber": "13",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false
       }

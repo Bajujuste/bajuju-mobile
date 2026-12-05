@@ -30,6 +30,7 @@ type PendingGroup = {
 
 export default function AdminGroupsScreen() {
   const [items, setItems] = useState<PendingGroup[]>([]);
+  const [hiddenItems, setHiddenItems] = useState<PendingGroup[]>([]);
   const [ownerNames, setOwnerNames] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -47,6 +48,16 @@ export default function AdminGroupsScreen() {
 
     const rows = (result.data || []) as PendingGroup[];
     setItems(rows);
+
+    // Gruppi grandi lasciati dal proprietario e passati a Bajuju: nascosti dalla lista Gruppi
+    // finché un Admin non decide di rimostrarli (interruttore nella pagina del gruppo).
+    const hiddenResult = await supabase
+      .from('groups')
+      .select('id,name,description,city,category,cover_url,owner_id,created_at')
+      .eq('hidden_from_list', true)
+      .order('transferred_to_bajuju_at', { ascending: false, nullsFirst: false })
+      .limit(100);
+    setHiddenItems(hiddenResult.error ? [] : ((hiddenResult.data || []) as PendingGroup[]));
 
     const ownerIds = [...new Set(rows.map((row) => String(row.owner_id || '')).filter(Boolean))];
     if (ownerIds.length === 0) {
@@ -209,6 +220,28 @@ export default function AdminGroupsScreen() {
             );
           })
         )}
+
+        {!loading && hiddenItems.length > 0 ? (
+          <>
+            <Text style={styles.sectionTitle}>Passati a Bajuju e nascosti</Text>
+            <Text style={styles.sectionHint}>
+              Gruppi con più di 10 iscritti il cui proprietario ha eliminato l’account. Aprili e usa “Mostra nella lista Gruppi” per farli rivedere a tutti.
+            </Text>
+            {hiddenItems.map((item) => (
+              <Pressable
+                key={item.id}
+                style={styles.card}
+                onPress={() => router.push({ pathname: '/group-detail' as any, params: { id: item.id } })}
+              >
+                <Text style={styles.cardTitle}>{item.name || 'Gruppo Bajuju'}</Text>
+                <Text style={styles.meta}>
+                  {[item.city, item.category].filter(Boolean).join(' · ') || 'Gruppo Bajuju'}
+                </Text>
+                <Text style={styles.openButtonText}>Apri il gruppo ›</Text>
+              </Pressable>
+            ))}
+          </>
+        ) : null}
       </ScrollView>
     </SafeAreaView>
   );
@@ -248,4 +281,6 @@ const styles = StyleSheet.create({
   approveButton: { flex: 1, minHeight: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: BAJUJU_COLORS.brightPink },
   approveText: { color: '#fff', fontFamily: BAJUJU_FONTS.bold, fontSize: 14 },
   disabled: { opacity: 0.45 },
+  sectionTitle: { marginTop: 18, color: BAJUJU_COLORS.plum, fontFamily: BAJUJU_FONTS.bold, fontSize: 20 },
+  sectionHint: { marginTop: 4, marginBottom: 12, color: BAJUJU_COLORS.muted, fontFamily: BAJUJU_FONTS.medium, fontSize: 13, lineHeight: 18 },
 });

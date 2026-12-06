@@ -504,7 +504,7 @@ export default function EditExperienceScreen() {
                 value={description}
                 onChangeText={setDescription}
                 multiline
-                maxLength={1500}
+                maxLength={3000}
                 textAlignVertical="top"
               />
 

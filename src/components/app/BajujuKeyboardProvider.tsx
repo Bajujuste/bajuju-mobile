@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { StyleSheet, View, type ViewProps } from 'react-native';
+import Animated, { useAnimatedStyle } from 'react-native-reanimated';
 
 import { isNewKeyboardEnabled, keyboardControllerLib } from '../../lib/keyboardMode';
 
@@ -21,15 +22,30 @@ export function BajujuKeyboardAvoidingView({ style, children, ...props }: ViewPr
   const lib = keyboardControllerLib;
   if (lib && isNewKeyboardEnabled()) {
     return (
-      <lib.KeyboardAvoidingView behavior="padding" style={[styles.fill, style]} {...props}>
+      <KeyboardPadView style={style} {...props}>
         {children}
-      </lib.KeyboardAvoidingView>
+      </KeyboardPadView>
     );
   }
   return (
     <View style={[styles.fill, style]} {...props}>
       {children}
     </View>
+  );
+}
+
+/**
+ * Tastiera nuova: spazio in fondo = altezza vera della tastiera (la finestra non si rimpicciolisce),
+ * senza misurare la posizione della schermata. KeyboardAvoidingView della libreria su Android
+ * lasciava il campo sotto la tastiera (Conversazione amministratore, 6/12/2026).
+ */
+function KeyboardPadView({ style, children, ...props }: ViewProps & { children?: ReactNode }) {
+  const { height } = keyboardControllerLib!.useReanimatedKeyboardAnimation();
+  const padStyle = useAnimatedStyle(() => ({ paddingBottom: Math.max(0, -height.value) }));
+  return (
+    <Animated.View style={[styles.fill, style, padStyle]} {...props}>
+      {children}
+    </Animated.View>
   );
 }
 

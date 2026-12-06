@@ -1496,9 +1496,13 @@ export default function ExperienceDetailScreen() {
           label: 'Budget',
           value:
             experience.budget_amount !== null && experience.budget_amount !== undefined
-              ? `Max ${experience.budget_amount} €`
+              ? `${experience.budget_amount} €`
               : 'Non indicato',
-          detail: 'indicativo',
+          // Con una cifra precisa si mostra solo la cifra (niente "Max" né "indicativo").
+          detail:
+            experience.budget_amount !== null && experience.budget_amount !== undefined
+              ? ''
+              : 'indicativo',
         },
       ]
     : [];

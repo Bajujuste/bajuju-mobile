@@ -597,7 +597,7 @@ export default function EditExperienceScreen() {
                   <Text style={styles.hint}>Minimo attuale: {minimumParticipants}</Text>
                 </View>
                 <View style={styles.rowItem}>
-                  <Text style={styles.label}>Budget massimo €</Text>
+                  <Text style={styles.label}>Budget €</Text>
                   <TextInput
                     style={styles.input}
                     value={budgetAmount}

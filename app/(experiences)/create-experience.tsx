@@ -672,7 +672,7 @@ export default function CreateExperienceScreen() {
             placeholderTextColor={BAJUJU_COLORS.muted}
             style={[styles.input, styles.textArea, styles.inputLast]}
             multiline
-            maxLength={500}
+            maxLength={3000}
           />
         </View>
 

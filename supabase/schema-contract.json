@@ -102,7 +102,8 @@
       "reviewed_by",
       "join_approval_required",
       "min_age",
-      "max_age"
+      "max_age",
+      "hidden_from_list"
     ],
     "group_members": [
       "group_id",
@@ -493,6 +494,7 @@
     "bajuju_get_users_blocked_by_me",
     "bajuju_legal_status",
     "bajuju_main_admin_id",
+    "bajuju_owner_delete_group",
     "bajuju_remove_participant_with_reason",
     "bajuju_walk_end",
     "bajuju_walk_list",

@@ -466,6 +466,13 @@ export default function ExperienceDetailScreen() {
 
   const [reactingTo, setReactingTo] = useState<string | null>(null);
   const reactions = useBajujuMessageReactions('activity', experienceId, currentUserId, canUseChat && !chatHidden);
+  // "Segnala messaggio" sta nel menù che si apre tenendo premuto, solo sui messaggi degli altri.
+  const reportTarget = reactingTo
+    ? messages.find((m) => {
+        const authorId = String(m.user_id || m.sender_id || '');
+        return String(m.id || '') === reactingTo && !m.deleted_at && Boolean(authorId) && authorId !== currentUserId;
+      })
+    : undefined;
 
   useEffect(() => {
     chatAutoScrollDoneRef.current = false;
@@ -1142,9 +1149,7 @@ export default function ExperienceDetailScreen() {
 
   async function reportMessage(item: MessageRow) {
     if (!experienceId || !currentUserId) {
-      if (typeof window !== 'undefined') {
-        window.alert('Devi essere collegato per segnalare un messaggio.');
-      }
+      Alert.alert('Segnalazione', 'Devi essere collegato per segnalare un messaggio.');
       return;
     }
 
@@ -1152,9 +1157,7 @@ export default function ExperienceDetailScreen() {
     const reportedUserId = String(item.user_id || item.sender_id || '').trim();
 
     if (!messageId || !reportedUserId) {
-      if (typeof window !== 'undefined') {
-        window.alert('Non riesco a identificare questo messaggio.');
-      }
+      Alert.alert('Segnalazione', 'Non riesco a identificare questo messaggio.');
       return;
     }
 
@@ -1184,15 +1187,11 @@ export default function ExperienceDetailScreen() {
       });
 
       if (result.error) {
-        if (typeof window !== 'undefined') {
-          window.alert(`Errore segnalazione: ${result.error.message}`);
-        }
+        Alert.alert('Errore segnalazione', result.error.message);
         return;
       }
 
-      if (typeof window !== 'undefined') {
-        window.alert('Messaggio segnalato. Grazie, lo controlleremo.');
-      }
+      Alert.alert('Messaggio segnalato', 'Grazie, lo controlleremo.');
     } catch (error: unknown) {
       const message =
         error instanceof Error
@@ -1201,6 +1200,17 @@ export default function ExperienceDetailScreen() {
 
       Alert.alert('Errore segnalazione', message);
     }
+  }
+
+  function confirmReportMessage(item: MessageRow) {
+    Alert.alert(
+      'Segnalare questo messaggio?',
+      'La segnalazione arriva a Bajuju, che controllerà il messaggio. Non è un “mi piace”: per reagire usa le emoji.',
+      [
+        { text: 'Annulla', style: 'cancel' },
+        { text: 'Segnala', style: 'destructive', onPress: () => { void reportMessage(item); } },
+      ],
+    );
   }
 
   function confirmDeleteMessage(item: MessageRow) {
@@ -2026,11 +2036,6 @@ export default function ExperienceDetailScreen() {
                                   <Text style={[styles.messageTime, isMine && styles.messageTimeMine]}>
                                     {formatMessageTime(item.created_at)}
                                   </Text>
-                                  {!isMine && !deleted ? (
-                                    <Pressable onPress={() => reportMessage(item)} hitSlop={8}>
-                                      <Text style={styles.reportMessageText}>Segnala</Text>
-                                    </Pressable>
-                                  ) : null}
                                   {isMine && !deleted ? (
                                     <Pressable onPress={() => confirmDeleteMessage(item)} hitSlop={8} accessibilityLabel="Elimina messaggio">
                                       <Text style={[styles.reportMessageText, styles.deleteMessageTextMine]}>Elimina</Text>
@@ -2078,6 +2083,10 @@ export default function ExperienceDetailScreen() {
                           setReactingTo(null);
                           if (target) void reactions.toggleReaction(target, emoji);
                         }}
+                        onReport={reportTarget ? () => {
+                          setReactingTo(null);
+                          confirmReportMessage(reportTarget);
+                        } : undefined}
                       />
 
                       <View style={styles.chatInputRow}>

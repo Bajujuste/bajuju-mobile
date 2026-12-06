@@ -13,6 +13,7 @@ import {
   SafeAreaView,
   ScrollView,
   StyleSheet,
+  Switch,
   Text,
   TextInput,
   View,
@@ -160,7 +161,7 @@ export default function GroupDetailScreen() {
       const [firstGroupResult, profileResult] = await Promise.all([
         supabase
           .from('groups')
-          .select(`${GROUP_BASE_COLUMNS},color_primary,color_secondary,logo_url`)
+          .select(`${GROUP_BASE_COLUMNS},color_primary,color_secondary,logo_url,hidden_from_list`)
           .eq('id', groupId)
           .maybeSingle(),
         userId
@@ -170,6 +171,13 @@ export default function GroupDetailScreen() {
 
       // Database senza la colonna del logo (o dei colori): si carica il gruppo con meno colonne.
       let groupResult: any = firstGroupResult;
+      if (groupResult.error) {
+        groupResult = await supabase
+          .from('groups')
+          .select(`${GROUP_BASE_COLUMNS},color_primary,color_secondary,logo_url`)
+          .eq('id', groupId)
+          .maybeSingle();
+      }
       if (groupResult.error) {
         groupResult = await supabase
           .from('groups')
@@ -723,6 +731,58 @@ export default function GroupDetailScreen() {
     );
   }
 
+  function confirmOwnerDeleteGroup() {
+    if (!groupId || manageBusy) return;
+
+    Alert.alert(
+      'Eliminare il gruppo?',
+      'Se il gruppo ha più di 10 iscritti non viene cancellato: passa a Bajuju e tu ne esci. Altrimenti viene eliminato definitivamente.',
+      [
+        { text: 'Annulla', style: 'cancel' },
+        {
+          text: 'Elimina gruppo',
+          style: 'destructive',
+          onPress: () => {
+            void (async () => {
+              setManageBusy(true);
+              try {
+                const result = await supabase.rpc('bajuju_owner_delete_group' as any, { p_group_id: groupId });
+                if (result.error) throw result.error;
+                if (result.data === 'transferred') {
+                  Alert.alert('Gruppo passato a Bajuju', 'Il gruppo aveva più di 10 iscritti: ora lo gestisce Bajuju.');
+                }
+                router.replace('/groups' as any);
+              } catch (error: any) {
+                Alert.alert('Eliminazione non riuscita', String(error?.message || 'Riprova tra poco.'));
+                setManageBusy(false);
+              }
+            })();
+          },
+        },
+      ]
+    );
+  }
+
+  async function toggleHiddenFromList() {
+    if (!isAdmin || !groupId || manageBusy || !group) return;
+    const nextHidden = group.hidden_from_list !== true;
+    setManageBusy(true);
+    try {
+      const result = await supabase
+        .from('groups')
+        .update({ hidden_from_list: nextHidden })
+        .eq('id', groupId)
+        .select('hidden_from_list')
+        .single();
+      if (result.error) throw result.error;
+      setGroup((current: any) => (current ? { ...current, hidden_from_list: result.data?.hidden_from_list === true } : current));
+    } catch (error: any) {
+      Alert.alert('Modifica non riuscita', String(error?.message || 'Riprova tra poco.'));
+    } finally {
+      setManageBusy(false);
+    }
+  }
+
   if (loading && !group) {
     return (
       <SafeAreaView style={styles.safeArea}>
@@ -1183,6 +1243,25 @@ export default function GroupDetailScreen() {
 
             {isAdmin ? (
               <View style={styles.adminDangerZone}>
+                {typeof group.hidden_from_list === 'boolean' ? (
+                  <View style={[styles.visibilityRow, manageBusy && styles.disabled]}>
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.visibilityTitle}>Mostra nella lista Gruppi</Text>
+                      <Text style={styles.visibilityHint}>
+                        {group.hidden_from_list
+                          ? 'Nascosto: lo vedono solo i suoi iscritti e gli Admin.'
+                          : 'Visibile a tutti nella lista Gruppi e nella ricerca.'}
+                      </Text>
+                    </View>
+                    <Switch
+                      value={group.hidden_from_list !== true}
+                      onValueChange={() => { void toggleHiddenFromList(); }}
+                      disabled={manageBusy}
+                      trackColor={{ true: BAJUJU_COLORS.brightPink }}
+                    />
+                  </View>
+                ) : null}
+
                 {!isOwner ? (
                   <Pressable
                     style={[styles.takeOwnershipButton, manageBusy && styles.disabled]}
@@ -1203,7 +1282,7 @@ export default function GroupDetailScreen() {
               </View>
             ) : (
               <Text style={styles.ownerRuleText}>
-                Il creatore può modificare copertina e descrizione. Nome, proprietà ed eliminazione sono riservati agli Admin.
+                Il creatore può modificare copertina e descrizione e può eliminare il gruppo dal menù ···. Nome e proprietà sono riservati agli Admin.
               </Text>
             )}
             </>
@@ -1452,6 +1531,20 @@ export default function GroupDetailScreen() {
               <Text style={styles.menuItemText}>{coverUrl ? 'Cambia foto copertina' : 'Aggiungi foto copertina'}</Text>
             </Pressable>
           ) : null}
+
+          {isOwner && !isAdmin ? (
+            <Pressable
+              style={[styles.menuItem, manageBusy && styles.disabled]}
+              disabled={manageBusy}
+              onPress={() => {
+                setMenuOpen(false);
+                confirmOwnerDeleteGroup();
+              }}
+            >
+              <Ionicons name="trash-outline" size={20} color="#B82424" />
+              <Text style={[styles.menuItemText, { color: '#B82424' }]}>Elimina gruppo</Text>
+            </Pressable>
+          ) : null}
         </View>
       </Modal>
 
@@ -1592,6 +1685,9 @@ const styles = StyleSheet.create({
   takeOwnershipText: { color: '#7A5A00', fontFamily: BAJUJU_FONTS.bold, fontSize: 14 },
   deleteButton: { minHeight: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: '#FFF0F0', borderWidth: 1.5, borderColor: '#E15A5A' },
   deleteButtonText: { color: '#B82424', fontFamily: BAJUJU_FONTS.bold, fontSize: 14 },
+  visibilityRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 4 },
+  visibilityTitle: { color: BAJUJU_COLORS.plum, fontFamily: BAJUJU_FONTS.bold, fontSize: 14 },
+  visibilityHint: { marginTop: 2, color: BAJUJU_COLORS.muted, fontFamily: BAJUJU_FONTS.regular, fontSize: 12, lineHeight: 16 },
   ownerRuleText: { marginTop: 14, color: BAJUJU_COLORS.muted, fontFamily: BAJUJU_FONTS.regular, fontSize: 12, lineHeight: 17 },
   requestsCard: { borderRadius: 22, borderWidth: 1, borderColor: BAJUJU_COLORS.line, backgroundColor: '#fff', overflow: 'hidden' },
   requestsHeader: { minHeight: 74, paddingHorizontal: 17, paddingVertical: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },

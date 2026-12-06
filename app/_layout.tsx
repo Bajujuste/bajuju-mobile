@@ -9,9 +9,11 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import 'react-native-reanimated';
 
 import { AdminPrivateChatEntry } from '../src/components/admin/AdminPrivateChatEntry';
+import { BajujuKeyboardProvider } from '../src/components/app/BajujuKeyboardProvider';
 import { OtaUpdatingNotice } from '../src/components/app/OtaUpdatingNotice';
 import { LegalAcceptanceGate } from '../src/components/app/LegalAcceptanceGate';
 import { SuspendedAccountGate } from '../src/components/app/SuspendedAccountGate';
+import { useKeyboardModeReady } from '../src/lib/keyboardMode';
 import { supabase } from '../src/lib/supabase';
 import { useAppAnnouncement } from '../src/utils/appAnnouncement';
 import { useAppUpdatePrompt } from '../src/utils/appUpdatePrompt';
@@ -88,6 +90,8 @@ export default function RootLayout() {
     FredokaBold: require('../assets/fonts/Fredoka-700.ttf'),
   });
 
+  // Scelta della gestione tastiera (nuova solo da build 1.0.5 e se accesa da app_settings): va fatta prima di mostrare le schermate.
+  const keyboardModeReady = useKeyboardModeReady();
   useAppUpdatePrompt();
   useAppAnnouncement();
   useOtaAutoUpdate();
@@ -222,12 +226,13 @@ export default function RootLayout() {
     }
   }, [fontError, fontsLoaded]);
 
-  if (!fontsLoaded && !fontError) {
+  if ((!fontsLoaded && !fontError) || !keyboardModeReady) {
     return null;
   }
 
   return (
     // L'app è solo in tema chiaro (userInterfaceStyle "light" in app.base.json).
+    <BajujuKeyboardProvider>
     <ThemeProvider value={DefaultTheme}>
       <SafeAreaView
         style={styles.appFrame}
@@ -245,6 +250,7 @@ export default function RootLayout() {
       </SafeAreaView>
       <StatusBar style="dark" backgroundColor="#FFF9FC" />
     </ThemeProvider>
+    </BajujuKeyboardProvider>
   );
 }
 

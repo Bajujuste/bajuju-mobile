@@ -16,6 +16,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { supabase } from '../../src/lib/supabase';
 import { BAJUJU_COLORS, BAJUJU_FONTS, BAJUJU_SHADOW } from '../../src/theme/bajujuTheme';
 import { BajujuBackButton, BajujuRoundIconButton } from '../../src/components/navigation/BajujuBackButton';
+import { BajujuKeyboardAvoidingView } from '../../src/components/app/BajujuKeyboardProvider';
 import { useAndroidKeyboardPad, useKeyboardOverlap } from '../../src/components/KeyboardAwareScrollView';
 import { useChatLiveRefresh } from '../../src/hooks/useChatLiveRefresh';
 import { useBajujuAdminIds } from '../../src/hooks/useBajujuAdminIds';
@@ -339,6 +340,7 @@ export default function AdminPrivateChatScreen() {
   }
 
   return (
+    <BajujuKeyboardAvoidingView>
     <View ref={screenRef} onLayout={androidKeyboard.onLayout} style={[styles.screen, { paddingBottom: keyboardOverlap }]}>
       <View style={styles.header}>
         <BajujuBackButton onPress={() => router.back()} accessibilityLabel="Indietro" />
@@ -487,6 +489,7 @@ export default function AdminPrivateChatScreen() {
         </Pressable>
       </View>
     </View>
+    </BajujuKeyboardAvoidingView>
   );
 }
 

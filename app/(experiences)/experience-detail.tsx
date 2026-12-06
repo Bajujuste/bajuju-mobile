@@ -4,7 +4,6 @@ import * as ImagePicker from 'expo-image-picker';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { KeyboardState, runOnJS, useAnimatedKeyboard, useAnimatedReaction } from 'react-native-reanimated';
 import { useBajujuPhotoPicker } from '../../src/components/useBajujuPhotoPicker';
 import {
   Alert,
@@ -36,7 +35,7 @@ import { categoryAllowsWalkTogether, getExperienceCategoryIcon, normalizeExperie
 import { sendBajujuPushNotification } from '../../src/utils/bajujuNotifications';
 import { enableBajujuNotificationsFromPrompt, shouldAskBajujuNotificationsAfterJoin } from '../../src/utils/bajujuNotificationPrompt';
 import { BAJUJU_COLORS, BAJUJU_FONTS, BAJUJU_SHADOW } from '../../src/theme/bajujuTheme';
-import { KeyboardAwareScrollView } from '../../src/components/KeyboardAwareScrollView';
+import { KeyboardAwareScrollView, useAndroidKeyboardHeight } from '../../src/components/KeyboardAwareScrollView';
 import { useChatLiveRefresh } from '../../src/hooks/useChatLiveRefresh';
 import { BajujuProfileButton } from '../../src/components/navigation/BajujuProfileButton';
 import { BajujuAdminRing } from '../../src/components/profile/BajujuAdminRing';
@@ -301,22 +300,10 @@ export default function ExperienceDetailScreen() {
   // Android: la tastiera si sovrapponeva al campo della chat. Invece di calcolare dove sta la tastiera
   // (coordinate che cambiano da telefono a telefono), alziamo tutta la schermata della sua altezza vera,
   // letta da Reanimated. Se il sistema ha già rimpicciolito la schermata, togliamo quella parte.
-  const androidKeyboard = useAnimatedKeyboard({ isStatusBarTranslucentAndroid: true, isNavigationBarTranslucentAndroid: true });
-  const [androidKeyboardHeight, setAndroidKeyboardHeight] = useState(0);
+  // Con la gestione tastiera nuova (build 1.0.5+) vale sempre 0: il campo lo porta su KeyboardAwareScrollView.
+  const androidKeyboardHeight = useAndroidKeyboardHeight();
   const [screenHeight, setScreenHeight] = useState(0);
   const fullScreenHeightRef = useRef(0);
-  useAnimatedReaction(
-    () => {
-      if (Platform.OS !== 'android') return 0;
-      const state = androidKeyboard.state.value;
-      if (state === KeyboardState.OPEN) return Math.round(androidKeyboard.height.value);
-      if (state === KeyboardState.CLOSED) return 0;
-      return -1;
-    },
-    (current, previous) => {
-      if (current >= 0 && current !== previous) runOnJS(setAndroidKeyboardHeight)(current);
-    },
-  );
   const systemShrink = Math.max(0, fullScreenHeightRef.current - screenHeight);
   const androidKeyboardPad =
     Platform.OS === 'android' && androidKeyboardHeight > 0 ? Math.max(0, androidKeyboardHeight - systemShrink) : 0;

@@ -17,6 +17,8 @@ import {
 import { KeyboardState, runOnJS, useAnimatedKeyboard, useAnimatedReaction } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { isNewKeyboardEnabled, keyboardControllerLib } from '../lib/keyboardMode';
+
 // Spazio libero che lasciamo tra il campo attivo e la tastiera.
 const EXTRA_SPACE = 24;
 // Margine prudente in più sulla posizione della tastiera su Android (circa la barra dei tasti di sistema).
@@ -154,6 +156,12 @@ function useKeyboardTop(onChange: (top: number | null) => void) {
  * della vista che contiene messaggi e campo.
  */
 export function useKeyboardOverlap(viewRef: { current: View | null }) {
+  // Tastiera nuova: ci pensa BajujuKeyboardAvoidingView, qui niente (scelta fissa per tutta la sessione).
+  // eslint-disable-next-line react-hooks/rules-of-hooks
+  return isNewKeyboardEnabled() ? 0 : useLegacyKeyboardOverlap(viewRef);
+}
+
+function useLegacyKeyboardOverlap(viewRef: { current: View | null }) {
   const [overlap, setOverlap] = useState(0);
   const keyboardTop = useRef<number | null>(null);
   const timers = useRef(new Set<ReturnType<typeof setTimeout>>());
@@ -209,7 +217,29 @@ export function useKeyboardOverlap(viewRef: { current: View | null }) {
  * onLayout va messo sulla vista esterna della schermata (quella che riceve il paddingBottom).
  * Su iOS restituisce sempre 0.
  */
+function useLegacyAndroidKeyboardHeight() {
+  const [height, setHeight] = useState(0);
+  useLiveKeyboardHeight(setHeight);
+  return height;
+}
+
+/**
+ * Android: altezza vera della tastiera (0 a tastiera chiusa e su iOS).
+ * Con la gestione tastiera nuova restituisce sempre 0: ci pensa KeyboardAwareScrollView.
+ */
+export function useAndroidKeyboardHeight() {
+  // eslint-disable-next-line react-hooks/rules-of-hooks
+  return isNewKeyboardEnabled() ? 0 : useLegacyAndroidKeyboardHeight();
+}
+
+const noKeyboardPad = { pad: 0, onLayout: (_event: LayoutChangeEvent) => {} };
+
 export function useAndroidKeyboardPad() {
+  // eslint-disable-next-line react-hooks/rules-of-hooks
+  return isNewKeyboardEnabled() ? noKeyboardPad : useLegacyAndroidKeyboardPad();
+}
+
+function useLegacyAndroidKeyboardPad() {
   const [keyboardHeight, setKeyboardHeight] = useState(0);
   const [screenHeight, setScreenHeight] = useState(0);
   const fullScreenHeight = useRef(0);
@@ -237,7 +267,7 @@ export function useAndroidKeyboardPad() {
  *   e mentre un campo su più righe cresce scrivendo.
  * Si usa al posto di ScrollView, con le stesse props e lo stesso ref.
  */
-export const KeyboardAwareScrollView = forwardRef<ScrollView, ScrollViewProps>(function KeyboardAwareScrollView(
+const LegacyKeyboardAwareScrollView = forwardRef<ScrollView, ScrollViewProps>(function LegacyKeyboardAwareScrollView(
   {
     children,
     onScroll,
@@ -396,5 +426,40 @@ export const KeyboardAwareScrollView = forwardRef<ScrollView, ScrollViewProps>(f
       {children}
       {spacer > 0 ? <View style={{ height: spacer }} pointerEvents="none" /> : null}
     </ScrollView>
+  );
+});
+
+// Spazio libero tra il campo attivo e la tastiera con la gestione tastiera nuova.
+const NEW_KEYBOARD_BOTTOM_OFFSET = 32;
+
+/**
+ * Con la gestione tastiera nuova (build 1.0.5+ accesa da app_settings) usa la ScrollView di
+ * react-native-keyboard-controller, che conosce l'altezza vera della tastiera su ogni telefono
+ * e porta sempre il campo attivo sopra la tastiera. Altrimenti la versione di prima.
+ */
+export const KeyboardAwareScrollView = forwardRef<ScrollView, ScrollViewProps>(function KeyboardAwareScrollView(
+  { keyboardShouldPersistTaps = 'handled', keyboardDismissMode = Platform.OS === 'ios' ? 'interactive' : 'none', ...props },
+  ref,
+) {
+  const lib = keyboardControllerLib;
+  if (lib && isNewKeyboardEnabled()) {
+    const NewScrollView = lib.KeyboardAwareScrollView as any;
+    return (
+      <NewScrollView
+        ref={ref}
+        bottomOffset={NEW_KEYBOARD_BOTTOM_OFFSET}
+        keyboardShouldPersistTaps={keyboardShouldPersistTaps}
+        keyboardDismissMode={keyboardDismissMode}
+        {...props}
+      />
+    );
+  }
+  return (
+    <LegacyKeyboardAwareScrollView
+      ref={ref}
+      keyboardShouldPersistTaps={keyboardShouldPersistTaps}
+      keyboardDismissMode={keyboardDismissMode}
+      {...props}
+    />
   );
 });

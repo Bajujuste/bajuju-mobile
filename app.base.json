@@ -14,7 +14,7 @@
       "associatedDomains": [
         "applinks:bajuju.it"
       ],
-      "buildNumber": "13",
+      "buildNumber": "14",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false
       }
@@ -51,7 +51,7 @@
           ]
         }
       ],
-      "versionCode": 18
+      "versionCode": 19
     },
     "web": {
       "output": "static",
@@ -85,7 +85,7 @@
         {
           "photosPermission": "Bajuju usa le tue foto per permetterti di scegliere l’immagine del profilo e aggiungere immagini agli album delle esperienze.",
           "cameraPermission": false,
-          "microphonePermission": false
+          "microphonePermission": "Bajuju usa il microfono per registrare i messaggi vocali nelle chat."
         }
       ],
       [

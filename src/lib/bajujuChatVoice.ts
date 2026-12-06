@@ -38,6 +38,30 @@ export function getExpoAudio(): any | null {
   return cachedAudio;
 }
 
+/**
+ * Le build 1.0.5 Android 18 e iOS 13 hanno expo-audio ma SENZA permesso microfono
+ * (expo-image-picker con microphonePermission:false lo toglieva dal manifest e da Info.plist).
+ * Lì si può ascoltare ma non registrare: il tasto microfono compare da Android 19 / iOS 14.
+ */
+const FIRST_BUILD_WITH_MICROPHONE = { android: 19, ios: 14 } as const;
+
+let cachedCanRecord: boolean | undefined;
+
+export function canRecordChatVoice(): boolean {
+  if (cachedCanRecord !== undefined) return cachedCanRecord;
+  cachedCanRecord = false;
+  if (!getExpoAudio()) return cachedCanRecord;
+  try {
+    const app: any = requireOptionalNativeModule('ExpoApplication');
+    const build = Number.parseInt(String(app?.nativeBuildVersion ?? ''), 10);
+    const min = Platform.OS === 'ios' ? FIRST_BUILD_WITH_MICROPHONE.ios : FIRST_BUILD_WITH_MICROPHONE.android;
+    cachedCanRecord = Number.isFinite(build) && build >= min;
+  } catch {
+    cachedCanRecord = false;
+  }
+  return cachedCanRecord;
+}
+
 export function isChatVoiceAvailable() {
   return Boolean(getExpoAudio());
 }

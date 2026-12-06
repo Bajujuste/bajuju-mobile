@@ -3,6 +3,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   ActivityIndicator,
   Alert,
+  Keyboard,
   Platform,
   Pressable,
   ScrollView,
@@ -68,6 +69,13 @@ export default function AdminPrivateChatScreen() {
     // Con la tastiera aperta l'ultimo messaggio resta visibile sopra il campo.
     if (keyboardOverlap > 0) requestAnimationFrame(() => messagesRef.current?.scrollToEnd({ animated: true }));
   }, [keyboardOverlap]);
+  useEffect(() => {
+    // Tastiera nuova (1.0.5): keyboardOverlap resta 0, quindi portiamo giù i messaggi all'apertura.
+    const sub = Keyboard.addListener('keyboardDidShow', () => {
+      requestAnimationFrame(() => messagesRef.current?.scrollToEnd({ animated: true }));
+    });
+    return () => sub.remove();
+  }, []);
   const params = useLocalSearchParams<{ userId?: string; threadId?: string }>();
   const requestedUserId = String(params.userId || '').trim();
   const requestedThreadId = String(params.threadId || '').trim();

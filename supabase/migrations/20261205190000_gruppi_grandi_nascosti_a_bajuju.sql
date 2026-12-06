@@ -12,7 +12,8 @@ declare
   admin_id uuid;
   should_transfer boolean := false;
 begin
-  if tg_op = 'DELETE' then
+  -- Il trigger scatta solo su eliminazione o aggiornamento del profilo.
+  if tg_op <> 'UPDATE' then
     should_transfer := true;
   else
     should_transfer := (

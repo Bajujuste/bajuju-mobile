@@ -2,6 +2,7 @@ import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import * as ImagePicker from 'expo-image-picker';
 import { LinearGradient } from 'expo-linear-gradient';
+import { posterDateFromIso } from '../../src/components/events/PosterCard';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useBajujuPhotoPicker } from '../../src/components/useBajujuPhotoPicker';
@@ -162,7 +163,11 @@ function formatDateItalian(value: string | null | undefined) {
   if (parts.length !== 3) return value;
 
   const [year, month, day] = parts;
-  return `${day}/${month}/${year}`;
+  const date = new Date(Number(year), Number(month) - 1, Number(day));
+  if (Number.isNaN(date.getTime())) return `${day}/${month}/${year}`;
+  const weekdays = ['Dom', 'Lun', 'Mar', 'Mer', 'Gio', 'Ven', 'Sab'];
+  const months = ['gennaio', 'febbraio', 'marzo', 'aprile', 'maggio', 'giugno', 'luglio', 'agosto', 'settembre', 'ottobre', 'novembre', 'dicembre'];
+  return `${weekdays[date.getDay()]} ${date.getDate()} ${months[date.getMonth()]}`;
 }
 
 function participantIsActive(row: ParticipantRow) {
@@ -1477,7 +1482,7 @@ export default function ExperienceDetailScreen() {
         {
           label: 'Quando',
           value: formatDateItalian(experience.activity_date),
-          detail: experience.activity_time ? String(experience.activity_time).slice(0, 5) : 'Ora da definire',
+          detail: experience.activity_time ? `ore ${String(experience.activity_time).slice(0, 5)}` : 'Ora da definire',
         },
         {
           label: eventLocation ? 'Dove' : 'Ritrovo',
@@ -1638,8 +1643,8 @@ export default function ExperienceDetailScreen() {
                   <Image source={bajujuLogo} style={styles.heroImage} resizeMode="cover" />
                 )}
                 <LinearGradient
-                  colors={['rgba(75,12,45,0)', 'rgba(75,12,45,0.78)']}
-                  locations={[0.35, 1]}
+                  colors={['rgba(20,4,12,0.1)', 'rgba(20,4,12,0.35)', 'rgba(20,4,12,0.95)']}
+                  locations={[0, 0.45, 1]}
                   style={StyleSheet.absoluteFill}
                   pointerEvents="none"
                 />
@@ -1685,8 +1690,14 @@ export default function ExperienceDetailScreen() {
                       </Text>
                     </View>
                   ) : null}
+                  {posterDateFromIso(experience.activity_date) ? (
+                    <View style={styles.heroDate}>
+                      <Text style={styles.heroDateDay}>{posterDateFromIso(experience.activity_date)?.day}</Text>
+                      <Text style={styles.heroDateMonth}>{posterDateFromIso(experience.activity_date)?.month}</Text>
+                    </View>
+                  ) : null}
                   <Text style={styles.category}>
-                    {getExperienceCategoryIcon(experience.category)} {normalizeExperienceCategory(experience.category)}
+                    {getExperienceCategoryIcon(experience.category)} {normalizeExperienceCategory(experience.category).toUpperCase()}{experience.activity_time ? `  ·  ORE ${String(experience.activity_time).slice(0, 5)}` : ''}
                   </Text>
                   <Text style={styles.title} numberOfLines={3}>
                     {experience.title || 'Esperienza senza titolo'}
@@ -2431,7 +2442,7 @@ const F = BAJUJU_FONTS;
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: C.background,
+    backgroundColor: "#FFFFFF",
   },
   container: {
     paddingBottom: 24,
@@ -2466,10 +2477,8 @@ const styles = StyleSheet.create({
   },
 
   hero: {
-    height: 270,
-    backgroundColor: C.softPink,
-    borderBottomLeftRadius: 28,
-    borderBottomRightRadius: 28,
+    height: 380,
+    backgroundColor: C.plum,
     overflow: 'hidden',
   },
   heroImage: {
@@ -2500,32 +2509,36 @@ const styles = StyleSheet.create({
   },
   heroText: {
     position: 'absolute',
-    left: 18,
-    right: 18,
-    bottom: 18,
-    gap: 8,
+    left: 20,
+    right: 20,
+    bottom: 44,
+    gap: 4,
   },
+  heroDate: { width: 58, paddingVertical: 6, marginBottom: 8, borderRadius: 18, backgroundColor: '#FFFFFF', alignItems: 'center' },
+  heroDateDay: { color: '#4B0C2D', fontFamily: 'FredokaBold', fontSize: 26, lineHeight: 28 },
+  heroDateMonth: { color: '#E43F98', fontFamily: 'FredokaBold', fontSize: 12, letterSpacing: 1 },
   category: {
     alignSelf: 'flex-start',
-    overflow: 'hidden',
-    backgroundColor: C.white,
-    borderRadius: 999,
-    color: C.pink,
-    fontFamily: F.semiBold,
+    color: '#FFB3D9',
+    fontFamily: F.bold,
     fontSize: 12,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
+    letterSpacing: 1.2,
   },
   title: {
     fontFamily: F.bold,
-    fontSize: 26,
-    lineHeight: 30,
+    fontSize: 30,
+    lineHeight: 33,
+    letterSpacing: -0.6,
     color: C.white,
   },
 
   content: {
+    marginTop: -28,
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    backgroundColor: '#FFFFFF',
     paddingHorizontal: 16,
-    paddingTop: 16,
+    paddingTop: 18,
     gap: 14,
   },
   locationCard: {
@@ -2570,19 +2583,20 @@ const styles = StyleSheet.create({
   infoGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 8,
+    rowGap: 14,
+    padding: 16,
+    borderRadius: 24,
+    backgroundColor: '#4B0C2D',
   },
   calendarButton: {
-    marginTop: 8,
+    marginTop: 0,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    backgroundColor: C.white,
-    borderWidth: 1,
-    borderColor: C.line,
-    borderRadius: 18,
-    paddingVertical: 11,
+    backgroundColor: '#F7EEF3',
+    borderRadius: 999,
+    paddingVertical: 13,
   },
   directionsButton: {
     marginTop: 4,
@@ -2605,44 +2619,38 @@ const styles = StyleSheet.create({
     fontSize: 14,
   },
   infoTile: {
-    flexBasis: '48%',
-    flexGrow: 1,
+    flexBasis: '50%',
     minWidth: 0,
-    backgroundColor: C.white,
-    borderWidth: 1,
-    borderColor: C.line,
-    borderRadius: 18,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
+    paddingRight: 8,
   },
   infoLabel: {
-    fontFamily: F.semiBold,
+    fontFamily: F.bold,
     fontSize: 11,
-    letterSpacing: 0.6,
+    letterSpacing: 1.2,
     textTransform: 'uppercase',
-    color: C.pink,
+    color: '#FF9FD0',
   },
   infoValue: {
     marginTop: 2,
-    fontFamily: F.semiBold,
-    fontSize: 15,
-    color: C.plum,
+    fontFamily: F.bold,
+    fontSize: 17,
+    color: '#FFFFFF',
   },
   infoValueFree: {
-    color: '#1F7A52',
+    color: '#7CF0B4',
   },
   infoValueRequest: {
-    color: '#8A5B00',
+    color: '#FFD36B',
   },
   infoSubValue: {
     fontFamily: F.regular,
     fontSize: 13,
-    color: C.plum,
+    color: 'rgba(255,255,255,0.9)',
   },
   infoDetail: {
     fontFamily: F.regular,
     fontSize: 12,
-    color: C.muted,
+    color: 'rgba(255,255,255,0.7)',
   },
   description: {
     fontFamily: F.regular,
@@ -2659,12 +2667,10 @@ const styles = StyleSheet.create({
 
   peopleRow: {
     gap: 10,
-    backgroundColor: C.white,
-    borderWidth: 1,
-    borderColor: C.line,
-    borderRadius: 20,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
+    backgroundColor: '#F7EEF3',
+    borderRadius: 24,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
   },
   avatarStack: {
     flexDirection: 'row',
@@ -2834,10 +2840,9 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   chatBox: {
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: C.palePink,
-    backgroundColor: '#FFF9FC',
+    borderRadius: 24,
+    borderWidth: 0,
+    backgroundColor: '#F7EEF3',
     overflow: 'hidden',
   },
   chatViewport: {
@@ -2868,8 +2873,8 @@ const styles = StyleSheet.create({
     backgroundColor: C.white,
     borderRadius: 18,
     borderBottomLeftRadius: 6,
-    borderWidth: 1,
-    borderColor: C.palePink,
+    borderWidth: 0,
+    borderColor: 'transparent',
     maxWidth: '85%',
     paddingHorizontal: 12,
     paddingVertical: 8,
@@ -3061,12 +3066,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 10,
     borderRadius: 999,
-    backgroundColor: C.success,
+    backgroundColor: '#4B0C2D',
   },
   statusPillText: {
     fontFamily: F.semiBold,
     fontSize: 13,
-    color: C.plum,
+    color: '#FFFFFF',
   },
   primaryButton: {
     flex: 1,

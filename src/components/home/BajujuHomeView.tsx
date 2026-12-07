@@ -157,28 +157,28 @@ export function BajujuHomeView({
         <View style={styles.posterTop}>
           {dateParts ? (
             <View style={[styles.dateBadge, event.promoted && styles.dateBadgePromo]}>
-              <Text style={styles.dateDay}>{dateParts.day}</Text>
-              <Text style={styles.dateMonth}>{dateParts.month}</Text>
+              <Text maxFontSizeMultiplier={1.15} style={styles.dateDay}>{dateParts.day}</Text>
+              <Text maxFontSizeMultiplier={1.15} style={styles.dateMonth}>{dateParts.month}</Text>
             </View>
           ) : <View />}
           <View style={styles.posterTopRight}>
-            {event.promoted ? <Text style={styles.premiumTag}>PREMIUM</Text> : null}
-            {distance ? <Text style={styles.distanceTag}>{distance}</Text> : null}
+            {event.promoted ? <Text maxFontSizeMultiplier={1.15} style={styles.premiumTag}>PREMIUM</Text> : null}
+            {distance ? <Text maxFontSizeMultiplier={1.15} style={styles.distanceTag}>{distance}</Text> : null}
           </View>
         </View>
         <PendingRequestsBadge count={pendingRequests.activities[event.id]} style={styles.pendingBadge} />
         <View style={styles.posterBottom}>
-          <Text style={styles.posterCategory} numberOfLines={1}>{getExperienceCategoryIcon(event.category)} {normalizeExperienceCategory(event.category).toUpperCase()}{time ? `  ·  ORE ${time}` : ''}</Text>
-          <Text style={styles.posterTitle} numberOfLines={2}>{event.title}</Text>
-          <Text style={styles.posterMeta} numberOfLines={1}>
+          <Text maxFontSizeMultiplier={1.15} style={styles.posterCategory} numberOfLines={1}>{getExperienceCategoryIcon(event.category)} {normalizeExperienceCategory(event.category).toUpperCase()}{time ? `  ·  ORE ${time}` : ''}</Text>
+          <Text maxFontSizeMultiplier={1.15} style={styles.posterTitle} numberOfLines={2}>{event.title}</Text>
+          <Text maxFontSizeMultiplier={1.15} style={styles.posterMeta} numberOfLines={1}>
             {event.city}{event.organizerName ? ` · di ${event.organizerName}` : ''}
           </Text>
           {!event.promoted && event.participantCount !== undefined ? (
             <View style={styles.posterPeople}>
-              <Text style={styles.posterPeopleText}>{event.participantCount <= 1 ? 'Sii il primo a partecipare' : `${event.participantCount} partecipano`}</Text>
+              <Text maxFontSizeMultiplier={1.15} style={styles.posterPeopleText}>{event.participantCount <= 1 ? 'Sii il primo a partecipare' : `${event.participantCount} partecipano`}</Text>
             </View>
           ) : null}
-          {event.byLocation ? <Text style={styles.posterLocation}>Del locale</Text> : null}
+          {event.byLocation ? <Text maxFontSizeMultiplier={1.15} style={styles.posterLocation}>Del locale</Text> : null}
         </View>
       </Pressable>
     );
@@ -456,7 +456,7 @@ function NavItem({ active = false, icon, label, onPress }: NavItemProps) {
 const styles = StyleSheet.create({
   poster: { borderRadius: 26, overflow: 'hidden', backgroundColor: COLORS.plum, justifyContent: 'space-between' },
   posterPromo: { borderWidth: 3, borderColor: PROMO_GOLD },
-  posterTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', padding: 10 },
+  posterTop: { position: 'absolute', top: 0, left: 0, right: 0, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', padding: 10 },
   posterTopRight: { alignItems: 'flex-end', gap: 6 },
   dateBadge: { width: 50, paddingVertical: 5, borderRadius: 16, backgroundColor: COLORS.white, alignItems: 'center' },
   dateBadgePromo: { backgroundColor: '#FFF6D8' },
@@ -464,7 +464,7 @@ const styles = StyleSheet.create({
   dateMonth: { color: COLORS.pink, fontFamily: 'FredokaBold', fontSize: 11, letterSpacing: 1 },
   premiumTag: { overflow: 'hidden', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, backgroundColor: PROMO_GOLD, color: COLORS.white, fontFamily: 'FredokaBold', fontSize: 11, letterSpacing: 1.2 },
   distanceTag: { overflow: 'hidden', paddingHorizontal: 9, paddingVertical: 3, borderRadius: 999, backgroundColor: 'rgba(20,4,12,0.55)', color: COLORS.white, fontFamily: 'FredokaSemiBold', fontSize: 12 },
-  posterBottom: { padding: 14, gap: 2 },
+  posterBottom: { position: 'absolute', left: 0, right: 0, bottom: 0, padding: 14, gap: 2 },
   posterCategory: { color: '#FFB3D9', fontFamily: 'FredokaBold', fontSize: 11, letterSpacing: 1.1 },
   posterTitle: { color: COLORS.white, fontFamily: 'FredokaBold', fontSize: 20, lineHeight: 23, letterSpacing: -0.3 },
   posterMeta: { color: 'rgba(255,255,255,0.85)', fontFamily: 'FredokaMedium', fontSize: 13 },

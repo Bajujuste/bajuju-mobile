@@ -24,6 +24,7 @@ import { geocodeProfilePlace, getUsableDevicePosition, toUsableCoordinates } fro
 import { experienceDateLabel } from '../../src/utils/experienceDateLabel';
 import { loadEventOrganizerNames } from '../../src/lib/eventCards';
 import { EventCardImage } from '../../src/components/events/EventCardImage';
+import { PosterCard, posterDateFromIso } from '../../src/components/events/PosterCard';
 import { PendingRequestsBadge } from '../../src/components/common/PendingRequestsBadge';
 import { useMyPendingJoinRequests } from '../../src/hooks/useMyPendingJoinRequests';
 import { loadPromotedEventIds, PROMO_GOLD, PROMO_LABEL } from '../../src/lib/promotedEvents';
@@ -361,7 +362,7 @@ export default function AllEventsScreen() {
         keyboardDismissMode="on-drag"
         onEndReachedThreshold={0.5}
         onEndReached={() => setVisibleCount((count) => Math.min(count + PAGE_SIZE, filteredEvents.length))}
-        ItemSeparatorComponent={() => <View style={{ height: 10 }} />}
+        ItemSeparatorComponent={() => <View style={{ height: 14 }} />}
         ListEmptyComponent={
           loading ? (
             <View style={styles.emptyCard}>
@@ -386,34 +387,23 @@ export default function AllEventsScreen() {
           const organizerName = organizerNames[String(item.creator_id || '')] || '';
           const place = item.city || item.province || 'Luogo da definire';
           return (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={`Apri evento ${title}`}
-              style={({ pressed }) => [styles.eventRow, item.promoted && styles.promoRow, pressed && styles.pressed]}
-              onPress={() => router.push({ pathname: '/experience-detail' as any, params: { id } })}
-            >
-              <View>
-                <EventCardImage uri={String(item.photo_url || '').trim()} fallback={bajujuLogo} style={styles.thumb} resizeMode="cover" />
-                <PendingRequestsBadge count={pendingRequests.activities[id]} style={styles.pendingBadge} />
-              </View>
-              <View style={styles.eventBody}>
-                {item.promoted ? <Text style={styles.promoLabel} numberOfLines={1}>{PROMO_LABEL}</Text> : null}
-                <Text style={styles.eventCategory} numberOfLines={1}>
-                  {getExperienceCategoryIcon(item.category)} {normalizeExperienceCategory(item.category)}
-                </Text>
-                <Text style={styles.eventTitle} numberOfLines={2}>{title}</Text>
-                <Text style={styles.eventMeta} numberOfLines={1}>{experienceDateLabel(activityMoment(item), Boolean(item.activity_time))}</Text>
-                <Text style={styles.eventMeta} numberOfLines={1}>
-                  {place}{item.distanceKm !== null ? ` · ${formatDistance(item.distanceKm)}` : ''}
-                </Text>
-                <Text style={styles.eventPeople} numberOfLines={1}>
-                  {/* Evento promozionale: il numero di iscritti non si mostra. */}
-                  {item.promoted
-                    ? organizerName
-                    : `${participantsLabel(Number(participantCounts[id] || 0), Number(item.max_participants || 0))}${organizerName ? ` · ${organizerName}` : ''}`}
-                </Text>
-              </View>
-            </Pressable>
+            <View style={styles.posterWrap}>
+              <PosterCard
+                accessibilityLabel={`Apri evento ${title}`}
+                onPress={() => router.push({ pathname: '/experience-detail' as any, params: { id } })}
+                photoUrl={String(item.photo_url || '').trim()}
+                fallback={bajujuLogo}
+                height={190}
+                promoted={item.promoted}
+                date={posterDateFromIso(item.activity_date)}
+                topRight={item.distanceKm !== null ? formatDistance(item.distanceKm) : undefined}
+                kicker={`${getExperienceCategoryIcon(item.category)} ${normalizeExperienceCategory(item.category).toUpperCase()}${item.activity_time ? `  ·  ORE ${String(item.activity_time).slice(0, 5)}` : ''}`}
+                title={title}
+                meta={`${place}${organizerName ? ` · di ${organizerName}` : ''}`}
+                pill={item.promoted ? undefined : participantsLabel(Number(participantCounts[id] || 0), Number(item.max_participants || 0))}
+              />
+              <PendingRequestsBadge count={pendingRequests.activities[id]} style={styles.pendingBadge} />
+            </View>
           );
         }}
       />
@@ -428,16 +418,17 @@ const PINK = '#E43F98';
 const LINE = '#F3C6DC';
 
 const styles = StyleSheet.create({
-  safeArea: { flex: 1, backgroundColor: '#FFF9FC' },
+  safeArea: { flex: 1, backgroundColor: '#FFFFFF' },
+  posterWrap: { position: 'relative' },
   container: { padding: 16, paddingTop: 20, paddingBottom: 140 },
   pressed: { opacity: 0.85 },
   screenHeader: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  screenTitle: { flex: 1, color: PLUM, fontFamily: 'FredokaBold', fontSize: 26, letterSpacing: -0.5 },
-  searchBox: { marginTop: 16, height: 48, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16, borderRadius: 999, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: LINE },
+  screenTitle: { flex: 1, color: PLUM, fontFamily: 'FredokaBold', fontSize: 28, letterSpacing: -0.8 },
+  searchBox: { marginTop: 16, height: 50, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 18, borderRadius: 999, backgroundColor: '#F7EEF3' },
   searchInput: { flex: 1, color: PLUM, fontFamily: 'FredokaMedium', fontSize: 16, paddingVertical: 0 },
   searchClear: { color: '#8D5E77', fontFamily: 'FredokaBold', fontSize: 15 },
   filterBar: { marginTop: 10, marginBottom: 14, flexDirection: 'row', gap: 10 },
-  dateFilterButton: { flex: 1, height: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 14, borderRadius: 999, backgroundColor: PINK },
+  dateFilterButton: { flex: 1, height: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 14, borderRadius: 999, backgroundColor: PLUM },
   dateFilterButtonText: { flexShrink: 1, color: '#FFFFFF', fontFamily: 'FredokaSemiBold', fontSize: 16 },
   dateFilterClear: { width: 24, height: 24, borderRadius: 12, backgroundColor: 'rgba(255,255,255,0.3)', alignItems: 'center', justifyContent: 'center' },
   dateFilterClearText: { color: '#FFFFFF', fontFamily: 'FredokaBold', fontSize: 13 },

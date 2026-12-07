@@ -1,8 +1,9 @@
 import { StatusBar } from 'expo-status-bar';
 import React from 'react';
 import { Ionicons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
 import type { BajujuNotificationCategory } from '../../utils/bajujuNotificationCategories';
-import { BajujuBottomNav } from '../navigation/BajujuBottomNav';
+import { BajujuBottomNav, useBajujuBottomNavSpace } from '../navigation/BajujuBottomNav';
 import { getExperienceCategoryIcon, normalizeExperienceCategory } from '../../constants/experienceCategories';
 import {
   FlatList,
@@ -12,6 +13,7 @@ import {
   StyleSheet,
   Text,
   View,
+  useWindowDimensions,
 } from 'react-native';
 import {
   SafeAreaView,
@@ -121,46 +123,66 @@ export function BajujuHomeView({
     .sort((a, b) => (Number.isFinite(a.distanceKm) ? a.distanceKm : Infinity) - (Number.isFinite(b.distanceKm) ? b.distanceKm : Infinity));
   const closeExperiences = nearbyExperiences.filter((event) => !event.promoted);
 
-  const renderEventCard = (event: HomeNearbyExperience) => (
-    <Pressable key={event.id} style={({ pressed }) => [styles.eventCard, event.promoted && styles.promoCard, pressed && styles.pressed]} onPress={() => onOpenExperience(event.id)} accessibilityRole="button" accessibilityLabel={`Apri esperienza ${event.title}`}>
-      <View style={styles.eventImageBox}>
-        {event.photoUrl ? <EventCardImage uri={event.photoUrl} style={styles.eventImage} resizeMode="cover" /> : <View style={styles.eventPlaceholder}><BajujuIcon name="pin" size={30} color={COLORS.pink} /></View>}
-        <Text style={[styles.imageChip, styles.categoryChip]} numberOfLines={1}>{getExperienceCategoryIcon(event.category)} {normalizeExperienceCategory(event.category)}</Text>
-        {event.byLocation ? <Text style={[styles.imageChip, styles.locationChip]}>🏠 Del locale</Text> : null}
-        <PendingRequestsBadge count={pendingRequests.activities[event.id]} style={styles.pendingBadge} />
-        {Number.isFinite(event.distanceKm) ? <Text style={[styles.imageChip, styles.distanceChip]}>{event.distanceKm < 1 ? `${Math.round(event.distanceKm * 1000)} m` : `${event.distanceKm.toFixed(1).replace('.', ',')} km`}</Text> : null}
-      </View>
-      {event.promoted ? <Text style={styles.promoBand} numberOfLines={1}>{PROMO_LABEL}</Text> : null}
-      <View style={styles.eventBody}>
-        <Text style={styles.eventTitle} numberOfLines={1}>{event.title}</Text>
-        {event.organizerName ? <Text style={styles.organizerLine} numberOfLines={1}>Organizzato da <Text style={styles.organizerName}>{event.organizerName}</Text></Text> : null}
-        <View style={styles.eventFooter}>
-          <View style={styles.eventMeta}>
-            <View style={styles.metaRow}>
-              <BajujuIcon name="calendar" size={13} color={COLORS.accentText} />
-              <Text style={styles.metaText} numberOfLines={1}>{event.date}</Text>
+  const window = useWindowDimensions();
+  const navSpace = useBajujuBottomNavSpace();
+  // Schede "poster": si misurano header e titoli, poi le schede riempiono esattamente lo spazio
+  // che resta sopra la barra, così ogni telefono mostra la stessa schermata (Eventi vicino a te + Premium interi).
+  const [viewportHeight, setViewportHeight] = React.useState(0);
+  const [content, setContent] = React.useState<{ h: number; at: number }>({ h: 0, at: 0 });
+  const [askHeight, setAskHeight] = React.useState(0);
+  const [posterHeight, setPosterHeight] = React.useState(190);
+  const posterRows = nearbyExperiences.some((event) => event.promoted) ? 2 : 1;
+  React.useEffect(() => {
+    if (!viewportHeight || !content.h || !askHeight || content.at !== posterHeight) return;
+    // Contenuto sopra "Chiedi a Bajuju" = totale - schede - riquadro Chiedi (con margine 18) - spazio sotto.
+    const fixed = content.h - posterRows * content.at - askHeight - 18 - (138 + insets.bottom);
+    const target = Math.round(Math.max(130, Math.min(340, (viewportHeight - navSpace - 6 - fixed) / posterRows)));
+    if (Math.abs(target - posterHeight) > 1) setPosterHeight(target);
+  }, [viewportHeight, content, askHeight, navSpace, posterRows, posterHeight, insets.bottom]);
+  const posterWidth = Math.round(Math.min(window.width * 0.74, posterHeight * 1.18));
+
+  const splitDate = (value: string) => {
+    const match = String(value || '').match(/(\d{1,2})\s+([a-zà-ù]{3})/i);
+    return match ? { day: match[1], month: match[2].toUpperCase() } : null;
+  };
+
+  const renderEventCard = (event: HomeNearbyExperience) => {
+    const dateParts = splitDate(event.date);
+    const time = (String(event.date || '').match(/\d{1,2}:\d{2}/) || [''])[0];
+    const distance = Number.isFinite(event.distanceKm) ? (event.distanceKm < 1 ? `${Math.round(event.distanceKm * 1000)} m` : `${event.distanceKm.toFixed(1).replace('.', ',')} km`) : '';
+    return (
+      <Pressable key={event.id} style={({ pressed }) => [styles.poster, { width: posterWidth, height: posterHeight }, event.promoted && styles.posterPromo, pressed && styles.pressed]} onPress={() => onOpenExperience(event.id)} accessibilityRole="button" accessibilityLabel={`Apri esperienza ${event.title}`}>
+        {event.photoUrl ? <EventCardImage uri={event.photoUrl} style={StyleSheet.absoluteFill as any} resizeMode="cover" /> : <View style={[StyleSheet.absoluteFill, styles.eventPlaceholder]}><BajujuIcon name="pin" size={30} color={COLORS.pink} /></View>}
+        <LinearGradient colors={['rgba(20,4,12,0.05)', 'rgba(20,4,12,0.35)', 'rgba(20,4,12,0.95)']} locations={[0, 0.4, 1]} style={StyleSheet.absoluteFill} />
+        <View style={styles.posterTop}>
+          {dateParts ? (
+            <View style={[styles.dateBadge, event.promoted && styles.dateBadgePromo]}>
+              <Text style={styles.dateDay}>{dateParts.day}</Text>
+              <Text style={styles.dateMonth}>{dateParts.month}</Text>
             </View>
-            <View style={styles.metaRow}>
-              <BajujuIcon name="pin" size={13} color={COLORS.accentText} />
-              <Text style={styles.metaText} numberOfLines={1}>{event.city}</Text>
-            </View>
-            {/* Evento promozionale: il numero di iscritti non si mostra. */}
-            {!event.promoted && event.participantCount !== undefined ? (
-              <View style={styles.metaRow}>
-                <BajujuIcon name="group" size={13} color={COLORS.accentText} />
-                <Text style={[styles.metaText, event.participantCount <= 1 && styles.firstText]} numberOfLines={1}>
-                  {event.participantCount <= 1 ? 'Sii il primo a partecipare' : `${event.participantCount} partecipano`}
-                </Text>
-              </View>
-            ) : null}
-          </View>
-          <View style={[styles.openButton, styles.cardOpenButton]}>
-            <BajujuIcon name="arrow" size={16} color={COLORS.pink} />
+          ) : <View />}
+          <View style={styles.posterTopRight}>
+            {event.promoted ? <Text style={styles.premiumTag}>PREMIUM</Text> : null}
+            {distance ? <Text style={styles.distanceTag}>{distance}</Text> : null}
           </View>
         </View>
-      </View>
-    </Pressable>
-  );
+        <PendingRequestsBadge count={pendingRequests.activities[event.id]} style={styles.pendingBadge} />
+        <View style={styles.posterBottom}>
+          <Text style={styles.posterCategory} numberOfLines={1}>{getExperienceCategoryIcon(event.category)} {normalizeExperienceCategory(event.category).toUpperCase()}{time ? `  ·  ORE ${time}` : ''}</Text>
+          <Text style={styles.posterTitle} numberOfLines={2}>{event.title}</Text>
+          <Text style={styles.posterMeta} numberOfLines={1}>
+            {event.city}{event.organizerName ? ` · di ${event.organizerName}` : ''}
+          </Text>
+          {!event.promoted && event.participantCount !== undefined ? (
+            <View style={styles.posterPeople}>
+              <Text style={styles.posterPeopleText}>{event.participantCount <= 1 ? 'Sii il primo a partecipare' : `${event.participantCount} partecipano`}</Text>
+            </View>
+          ) : null}
+          {event.byLocation ? <Text style={styles.posterLocation}>Del locale</Text> : null}
+        </View>
+      </Pressable>
+    );
+  };
 
   const firstUnreadCategory: BajujuNotificationCategory = notificationCounts.requests > 0 ? 'requests' : notificationCounts.chat > 0 ? 'chat' : notificationCounts.other > 0 ? 'other' : 'requests';
 
@@ -169,6 +191,8 @@ export function BajujuHomeView({
       <StatusBar style="dark" backgroundColor={COLORS.background} />
 
       <ScrollView
+        onLayout={(e) => setViewportHeight(e.nativeEvent.layout.height)}
+        onContentSizeChange={(_w, h) => setContent({ h, at: posterHeight })}
         showsVerticalScrollIndicator={false}
         contentContainerStyle={[
           styles.scrollContent,
@@ -216,19 +240,19 @@ export function BajujuHomeView({
               accessibilityRole="button"
               accessibilityLabel={`Apri la tua prossima esperienza: ${nextExperience.title}`}
               onPress={onOpenNextExperience}
-              style={({ pressed }) => [styles.nextExperienceCard, pressed && styles.pressed]}
+              style={({ pressed }) => [styles.ticket, pressed && styles.pressed]}
             >
-              <View style={styles.nextExperienceIcon}>
-                <BajujuIcon name="calendar" size={20} color={COLORS.accentText} />
+              <View style={styles.ticketStub}>
+                <Text style={styles.ticketStubDay}>{splitDate(nextExperience.meta)?.day || '•'}</Text>
+                <Text style={styles.ticketStubMonth}>{splitDate(nextExperience.meta)?.month || ''}</Text>
               </View>
-              <View style={styles.nextExperienceCopy}>
-                <Text style={styles.nextExperienceEyebrow}>
-                  {nextExperience.organizedByMe ? 'LA TUA PROSSIMA ESPERIENZA · LA ORGANIZZI TU' : 'LA TUA PROSSIMA ESPERIENZA'}
-                </Text>
-                <Text style={styles.nextExperienceTitle} numberOfLines={1}>{nextExperience.title}</Text>
-                <Text style={styles.nextExperienceMeta} numberOfLines={1}>{nextExperience.meta}</Text>
+              <View style={styles.ticketCut} />
+              <View style={styles.ticketBody}>
+                <Text style={styles.ticketEyebrow}>{nextExperience.organizedByMe ? 'LA ORGANIZZI TU' : 'CI VAI TU'}</Text>
+                <Text style={styles.ticketTitle} numberOfLines={1}>{nextExperience.title}</Text>
+                <Text style={styles.ticketMeta} numberOfLines={1}>{nextExperience.meta}</Text>
               </View>
-              <BajujuIcon name="arrow" size={22} color={COLORS.accentText} />
+              <BajujuIcon name="arrow" size={22} color={COLORS.white} />
             </Pressable>
           ) : showFirstEventInvite ? (
             <Pressable
@@ -267,7 +291,7 @@ export function BajujuHomeView({
             windowSize={5}
             renderItem={({ item: event }) => renderEventCard(event)}
             ListFooterComponent={
-              <Pressable style={({ pressed }) => [styles.eventCard, styles.seeAllCard, pressed && styles.pressed]} onPress={onFind} accessibilityRole="button" accessibilityLabel="Visualizza tutti gli eventi">
+              <Pressable style={({ pressed }) => [styles.poster, { width: Math.round(posterWidth * 0.6), height: posterHeight }, styles.seeAllCard, pressed && styles.pressed]} onPress={onFind} accessibilityRole="button" accessibilityLabel="Visualizza tutti gli eventi">
               <BajujuIcon name="search" size={30} color={COLORS.pink} />
               <Text style={styles.seeAllText}>Visualizza tutti</Text>
               <Text style={styles.seeAllLink}>Trova esperienze →</Text>
@@ -313,6 +337,7 @@ export function BajujuHomeView({
             accessibilityRole="button"
             accessibilityLabel="Chiedi a Bajuju"
             onPress={onAskBajuju}
+            onLayout={(e) => setAskHeight(e.nativeEvent.layout.height)}
             style={({ pressed }) => [styles.askCard, pressed && styles.pressed]}
           >
             <View style={styles.askIcon}>
@@ -429,7 +454,33 @@ function NavItem({ active = false, icon, label, onPress }: NavItemProps) {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: COLORS.background },
+  poster: { borderRadius: 26, overflow: 'hidden', backgroundColor: COLORS.plum, justifyContent: 'space-between' },
+  posterPromo: { borderWidth: 3, borderColor: PROMO_GOLD },
+  posterTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', padding: 10 },
+  posterTopRight: { alignItems: 'flex-end', gap: 6 },
+  dateBadge: { width: 50, paddingVertical: 5, borderRadius: 16, backgroundColor: COLORS.white, alignItems: 'center' },
+  dateBadgePromo: { backgroundColor: '#FFF6D8' },
+  dateDay: { color: COLORS.plum, fontFamily: 'FredokaBold', fontSize: 22, lineHeight: 24 },
+  dateMonth: { color: COLORS.pink, fontFamily: 'FredokaBold', fontSize: 11, letterSpacing: 1 },
+  premiumTag: { overflow: 'hidden', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, backgroundColor: PROMO_GOLD, color: COLORS.white, fontFamily: 'FredokaBold', fontSize: 11, letterSpacing: 1.2 },
+  distanceTag: { overflow: 'hidden', paddingHorizontal: 9, paddingVertical: 3, borderRadius: 999, backgroundColor: 'rgba(20,4,12,0.55)', color: COLORS.white, fontFamily: 'FredokaSemiBold', fontSize: 12 },
+  posterBottom: { padding: 14, gap: 2 },
+  posterCategory: { color: '#FFB3D9', fontFamily: 'FredokaBold', fontSize: 11, letterSpacing: 1.1 },
+  posterTitle: { color: COLORS.white, fontFamily: 'FredokaBold', fontSize: 20, lineHeight: 23, letterSpacing: -0.3 },
+  posterMeta: { color: 'rgba(255,255,255,0.85)', fontFamily: 'FredokaMedium', fontSize: 13 },
+  posterPeople: { alignSelf: 'flex-start', marginTop: 6, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, backgroundColor: COLORS.pink },
+  posterPeopleText: { color: COLORS.white, fontFamily: 'FredokaSemiBold', fontSize: 12 },
+  posterLocation: { alignSelf: 'flex-start', marginTop: 4, color: COLORS.white, fontFamily: 'FredokaSemiBold', fontSize: 12 },
+  ticket: { marginTop: 4, marginBottom: 8, height: 78, borderRadius: 22, backgroundColor: COLORS.plum, flexDirection: 'row', alignItems: 'center', paddingRight: 16, overflow: 'hidden' },
+  ticketStub: { width: 74, height: '100%', backgroundColor: COLORS.pink, alignItems: 'center', justifyContent: 'center' },
+  ticketStubDay: { color: COLORS.white, fontFamily: 'FredokaBold', fontSize: 28, lineHeight: 30 },
+  ticketStubMonth: { color: COLORS.white, fontFamily: 'FredokaBold', fontSize: 12, letterSpacing: 1.5 },
+  ticketCut: { width: 0, height: '70%', borderLeftWidth: 2, borderStyle: 'dashed', borderColor: 'rgba(255,255,255,0.35)', marginLeft: 0 },
+  ticketBody: { flex: 1, paddingHorizontal: 14 },
+  ticketEyebrow: { color: '#FF9FD0', fontFamily: 'FredokaBold', fontSize: 11, letterSpacing: 1.4 },
+  ticketTitle: { color: COLORS.white, fontFamily: 'FredokaBold', fontSize: 18, lineHeight: 22 },
+  ticketMeta: { color: 'rgba(255,255,255,0.75)', fontFamily: 'FredokaMedium', fontSize: 13 },
+  screen: { flex: 1, backgroundColor: '#FFFFFF' },
   scrollContent: { paddingBottom: 138 },
   header: { paddingHorizontal: 16, paddingTop: 14, paddingBottom: 10, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   brandGroup: { flexDirection: 'row', alignItems: 'center', gap: 8 },
@@ -488,17 +539,17 @@ const styles = StyleSheet.create({
   discountImage: { width: '100%', height: 150 },
   discountButton: { margin: 8, height: 50, borderRadius: 25, backgroundColor: COLORS.pink, alignItems: 'center', justifyContent: 'center' },
   discountButtonText: { color: COLORS.white, fontFamily: 'FredokaBold', fontSize: 24 },
-  askCard: { marginTop: 22, padding: 14, borderRadius: 20, borderWidth: 1.5, borderColor: COLORS.line, backgroundColor: COLORS.white, flexDirection: 'row', alignItems: 'center', gap: 12 },
+  askCard: { marginTop: 18, padding: 12, borderRadius: 999, borderWidth: 0, backgroundColor: COLORS.softPink, flexDirection: 'row', alignItems: 'center', gap: 12 },
   askIcon: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: COLORS.softPink },
   askCopy: { flex: 1 },
   askEyebrow: { color: COLORS.muted, fontFamily: 'FredokaMedium', fontSize: 13 },
   askTitle: { marginTop: 1, color: COLORS.pink, fontFamily: 'FredokaBold', fontSize: 18 },
   sectionHeader: { marginTop: 10, marginBottom: 4, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
-  sectionTitle: { color: COLORS.plum, fontFamily: 'FredokaBold', fontSize: 20, letterSpacing: -0.3 },
+  sectionTitle: { color: COLORS.plum, fontFamily: 'FredokaBold', fontSize: 24, letterSpacing: -0.6 },
   seeAllButton: { minHeight: 36, justifyContent: 'center' },
   seeAllLink: { color: COLORS.accentText, fontFamily: 'FredokaSemiBold', fontSize: 15 },
   horizontalSection: { marginHorizontal: -16 },
-  cardsScroll: { paddingHorizontal: 16, paddingBottom: 8, gap: 12 },
+  cardsScroll: { paddingHorizontal: 16, paddingBottom: 6, gap: 12 },
   eventCard: { width: 230, borderRadius: 18, overflow: 'hidden', backgroundColor: COLORS.white, borderWidth: 1, borderColor: COLORS.line },
   promoCard: { borderWidth: 3, borderColor: PROMO_GOLD },
   promoBand: { backgroundColor: PROMO_GOLD, color: COLORS.white, fontFamily: 'FredokaBold', fontSize: 12, textAlign: 'center', paddingVertical: 3 },

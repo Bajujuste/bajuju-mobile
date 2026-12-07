@@ -47,7 +47,7 @@ import { useBajujuMessageReactions } from '../../src/hooks/useBajujuMessageReact
 import { BajujuReactionChips, BajujuReactionPicker } from '../../src/components/chat/BajujuMessageReactions';
 import { BajujuPhotoViewer } from '../../src/components/chat/BajujuPhotoViewer';
 import { CHAT_PHOTO_PLACEHOLDER, chatPhotoCaption } from '../../src/lib/bajujuChatPhotos';
-import { loadPromotedEventIds } from '../../src/lib/promotedEvents';
+import { loadPremiumFullFeatureEventIds, loadPromotedEventIds } from '../../src/lib/promotedEvents';
 import { useBajujuAuthorProfiles } from '../../src/hooks/useBajujuAuthorProfiles';
 import { BajujuCancelEventModal } from '../../src/components/experiences/BajujuCancelEventModal';
 import { BajujuLeaveEventModal } from '../../src/components/experiences/BajujuLeaveEventModal';
@@ -401,12 +401,16 @@ export default function ExperienceDetailScreen() {
   const [removeTarget, setRemoveTarget] = useState<{ userId: string; name: string } | null>(null);
   // Evento promozionale Bajuju: il numero di iscritti non si mostra (solo organizzatore e admin lo vedono).
   const [isPromoted, setIsPromoted] = useState(false);
+  // Premium "normale" (app_settings.premium_full_features_event_ids): resta premium ma con chat e partecipanti come un evento normale.
+  const [promotedFullFeatures, setPromotedFullFeatures] = useState(false);
   useEffect(() => {
     let alive = true;
     void loadPromotedEventIds().then((ids) => { if (alive) setIsPromoted(Boolean(experienceId && ids.has(String(experienceId)))); });
+    void loadPremiumFullFeatureEventIds().then((ids) => { if (alive) setPromotedFullFeatures(Boolean(experienceId && ids.has(String(experienceId)))); });
     return () => { alive = false; };
   }, [experienceId]);
-  const hideParticipantCount = isPromoted && !canEditExperience;
+  const promotedRestricted = isPromoted && !promotedFullFeatures;
+  const hideParticipantCount = promotedRestricted && !canEditExperience;
   const canManageJoinRequests = isOrganizer || isCurrentUserAdmin;
 
   const participantCount = displayedParticipants.length;
@@ -459,7 +463,7 @@ export default function ExperienceDetailScreen() {
   const canUseChat = isOrganizer || isParticipant || isCurrentUserAdmin;
   const canShowInviteOut = canUseChat && canInviteOutAfterExperience(experience);
   // Eventi premium (promozionali): niente chat, per nessuno. Resta solo la Galleria.
-  const chatHidden = isPromoted;
+  const chatHidden = promotedRestricted;
   const visibleTab: 'chat' | 'gallery' = chatHidden ? 'gallery' : activeTab;
 
   useChatLiveRefresh(experienceId && canUseChat && !chatHidden ? () => void loadMessages(experienceId) : null);

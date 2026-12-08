@@ -31,6 +31,8 @@ import { PendingRequestsBadge } from '../common/PendingRequestsBadge';
 import { useMyPendingJoinRequests } from '../../hooks/useMyPendingJoinRequests';
 import { PROMO_GOLD, PROMO_LABEL } from '../../lib/promotedEvents';
 import { PosterCard } from '../events/PosterCard';
+import { CandyStripes, ChristmasLights, SnowLayer } from '../christmas/ChristmasDecor';
+import { CHRISTMAS_THEME, XMAS } from '../../theme/christmas';
 
 // Contorno oro del titolo "Eventi premium": copie dorate spostate tutto intorno al testo.
 const GOLD_OUTLINE: Array<[number, number]> = [[-1.6, 0], [1.6, 0], [0, -1.6], [0, 1.6], [-1.2, -1.2], [1.2, -1.2], [-1.2, 1.2], [1.2, 1.2]];
@@ -213,6 +215,7 @@ export function BajujuHomeView({
   return (
     <SafeAreaView style={styles.screen} edges={['top', 'left', 'right']}>
       <StatusBar style="dark" backgroundColor={COLORS.background} />
+      {CHRISTMAS_THEME ? <SnowLayer /> : null}
 
       <ScrollView
         onLayout={(e) => setViewportHeight(e.nativeEvent.layout.height)}
@@ -257,6 +260,7 @@ export function BajujuHomeView({
             </Pressable>
           </View>
         </View>
+        {CHRISTMAS_THEME ? <ChristmasLights /> : null}
 
         <View style={styles.content}>
           {nextExperience ? (
@@ -266,13 +270,14 @@ export function BajujuHomeView({
               onPress={onOpenNextExperience}
               style={({ pressed }) => [styles.ticket, pressed && styles.pressed]}
             >
-              <View style={styles.ticketStub}>
+              <View style={[styles.ticketStub, CHRISTMAS_THEME && { backgroundColor: XMAS.red }]}>
+                {CHRISTMAS_THEME ? <CandyStripes /> : null}
                 <Text style={styles.ticketStubDay}>{splitDate(nextExperience.meta)?.day || '•'}</Text>
                 <Text style={styles.ticketStubMonth}>{splitDate(nextExperience.meta)?.month || ''}</Text>
               </View>
               <View style={styles.ticketCut} />
               <View style={styles.ticketBody}>
-                <Text style={styles.ticketEyebrow}>{nextExperience.organizedByMe ? 'LA ORGANIZZI TU' : 'CI VAI TU'}</Text>
+                <Text style={styles.ticketEyebrow}>{CHRISTMAS_THEME ? '🎄 ' : ''}{nextExperience.organizedByMe ? 'LA ORGANIZZI TU' : 'CI VAI TU'}</Text>
                 <Text style={styles.ticketTitle} numberOfLines={1}>{nextExperience.title}</Text>
                 <Text style={styles.ticketMeta} numberOfLines={1}>{nextExperience.meta}</Text>
               </View>
@@ -502,8 +507,8 @@ const styles = StyleSheet.create({
   posterLocation: { alignSelf: 'flex-start', marginTop: 4, color: COLORS.white, fontFamily: 'FredokaSemiBold', fontSize: 12 },
   ticket: { marginTop: 4, marginBottom: 8, height: 78, borderRadius: 22, backgroundColor: COLORS.plum, flexDirection: 'row', alignItems: 'center', paddingRight: 16, overflow: 'hidden' },
   ticketStub: { width: 74, height: '100%', backgroundColor: COLORS.pink, alignItems: 'center', justifyContent: 'center' },
-  ticketStubDay: { color: COLORS.white, fontFamily: 'FredokaBold', fontSize: 28, lineHeight: 30 },
-  ticketStubMonth: { color: COLORS.white, fontFamily: 'FredokaBold', fontSize: 12, letterSpacing: 1.5 },
+  ticketStubDay: { color: COLORS.white, textShadowColor: 'rgba(0,0,0,0.35)', textShadowRadius: 4, fontFamily: 'FredokaBold', fontSize: 28, lineHeight: 30 },
+  ticketStubMonth: { color: COLORS.white, textShadowColor: 'rgba(0,0,0,0.35)', textShadowRadius: 4, fontFamily: 'FredokaBold', fontSize: 12, letterSpacing: 1.5 },
   ticketCut: { width: 0, height: '70%', borderLeftWidth: 2, borderStyle: 'dashed', borderColor: 'rgba(255,255,255,0.35)', marginLeft: 0 },
   ticketBody: { flex: 1, paddingHorizontal: 14 },
   ticketEyebrow: { color: '#FF9FD0', fontFamily: 'FredokaBold', fontSize: 11, letterSpacing: 1.4 },

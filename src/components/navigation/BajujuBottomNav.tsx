@@ -1,4 +1,6 @@
 import { router, usePathname } from 'expo-router';
+import { SnowCap } from '../christmas/ChristmasDecor';
+import { CHRISTMAS_THEME, XMAS } from '../../theme/christmas';
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -88,11 +90,14 @@ export function BajujuBottomNav({ active }: BajujuBottomNavProps) {
       style={[
         styles.bottomNav,
         { bottom: navBottomOffset(insets.bottom) },
+        CHRISTMAS_THEME && { backgroundColor: XMAS.darkGreen },
       ]}
     >
+      {CHRISTMAS_THEME ? <SnowCap /> : null}
       {ITEMS.map((item) => {
         const selected = item.key === active;
-        const color = selected ? '#FF5FAE' : 'rgba(255,255,255,0.72)';
+        const selectedColor = CHRISTMAS_THEME ? XMAS.gold : '#FF5FAE';
+        const color = selected ? selectedColor : 'rgba(255,255,255,0.72)';
 
         return (
           <Pressable
@@ -110,7 +115,7 @@ export function BajujuBottomNav({ active }: BajujuBottomNavProps) {
             style={({ pressed }) => [styles.navItem, pressed && styles.pressed]}
           >
             {item.key === 'create' ? (
-              <View style={styles.createButton}>
+              <View style={[styles.createButton, CHRISTMAS_THEME && { backgroundColor: XMAS.red, shadowColor: XMAS.red }]}>
                 <BajujuIcon name="plus" size={34} color={BAJUJU_COLORS.white} />
               </View>
             ) : (
@@ -124,7 +129,7 @@ export function BajujuBottomNav({ active }: BajujuBottomNavProps) {
                     styles.navLabel,
                     
                     selected && styles.navLabelActive,
-                    selected && { color: '#FF5FAE' },
+                    selected && { color: selectedColor },
                   ]}
                 >
                   {item.label}
@@ -134,6 +139,7 @@ export function BajujuBottomNav({ active }: BajujuBottomNavProps) {
                     style={[
                       styles.activeIndicator,
                       item.key === 'myEvents' && styles.myEventsActiveIndicator,
+                      CHRISTMAS_THEME && { backgroundColor: XMAS.gold },
                     ]}
                   />
                 ) : null}

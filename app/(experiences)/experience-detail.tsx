@@ -482,7 +482,7 @@ export default function ExperienceDetailScreen() {
     return start.getTime() - PREMIUM_CHAT_OPEN_DAYS_BEFORE * 24 * 60 * 60 * 1000;
   }, [experience?.activity_date, experience?.activity_time]);
   const premiumChatLocked =
-    promotedRestricted && !isCurrentUserAdmin && premiumChatOpensAt !== null && Date.now() < premiumChatOpensAt;
+    isPromoted && !isCurrentUserAdmin && premiumChatOpensAt !== null && Date.now() < premiumChatOpensAt;
   const chatHidden = false;
   const visibleTab: 'chat' | 'gallery' = chatHidden ? 'gallery' : activeTab;
 

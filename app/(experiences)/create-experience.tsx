@@ -726,7 +726,7 @@ export default function CreateExperienceScreen() {
                 </>
               ) : null}
 
-              <Text style={styles.label}>Luogo (digita indirizzo o nome del locale)</Text>
+              <Text style={styles.label}>Luogo (digita indirizzo di ritrovo o nome del luogo)</Text>
               <AddressAutocompleteField
                 label=""
                 placeholder="Es. Bar Centrale o Via Roma 12, Bergamo"

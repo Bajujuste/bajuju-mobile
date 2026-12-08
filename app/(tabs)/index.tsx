@@ -11,6 +11,8 @@ import {
   View,
 } from 'react-native';
 
+import { LinearGradient } from 'expo-linear-gradient';
+
 import { supabase } from '../../src/lib/supabase';
 
 const bajujuLogo = require('../../assets/brand/bajuju-logo.png');
@@ -135,182 +137,78 @@ export default function WelcomeScreen() {
   }
 
   return (
-    <SafeAreaView style={styles.safeArea}>
-      <ScrollView contentContainerStyle={styles.container}>
-        <View style={styles.heroCard}>
-          <View style={styles.logoCircle}>
-            <Image source={bajujuLogo} style={styles.logoImage} resizeMode="contain" />
+    <View style={styles.screen}>
+      <LinearGradient colors={['#4B0C2D', '#2A0A1B', '#1A0611']} locations={[0, 0.55, 1]} style={StyleSheet.absoluteFill} />
+      <View style={styles.glow} />
+      <SafeAreaView style={{ flex: 1 }}>
+        <ScrollView contentContainerStyle={styles.container} showsVerticalScrollIndicator={false}>
+          <View style={styles.top}>
+            <View style={styles.logoRing}>
+              <View style={styles.logoCircle}>
+                <Image source={bajujuLogo} style={styles.logoImage} resizeMode="contain" />
+              </View>
+            </View>
+
+            <Text style={styles.headline}>Bajuju</Text>
+            <Text style={styles.claim}>DAL VIVO È MEGLIO</Text>
+            <Text style={styles.description}>
+              Trova esperienze, partecipa e conosci persone reali nella tua zona.
+            </Text>
+
+            <View style={styles.chips}>
+              <Text style={styles.chip}>Gratis per tutti</Text>
+              <Text style={styles.chip}>Community dal vivo</Text>
+            </View>
           </View>
 
-          <Text style={styles.brand}>Bajuju</Text>
-          <Text style={styles.claim}>Dal Vivo è Meglio</Text>
-
-          <Text style={styles.description}>
-            Trova esperienze, partecipa e conosci persone reali nella tua zona.
-          </Text>
-
           <View style={styles.actions}>
-            <Pressable style={styles.primaryButton} onPress={() => router.push('/login')}>
+            <Pressable style={({ pressed }) => [styles.primaryButton, pressed && styles.pressed]} onPress={() => router.push('/login')}>
               <Text style={styles.primaryButtonText}>Accedi</Text>
             </Pressable>
 
-            <Pressable style={styles.secondaryButton} onPress={() => router.push('/register')}>
+            <Pressable style={({ pressed }) => [styles.secondaryButton, pressed && styles.pressed]} onPress={() => router.push('/register')}>
               <Text style={styles.secondaryButtonText}>Registrati</Text>
             </Pressable>
+
+            <View style={styles.legalLinks}>
+              <Pressable onPress={() => router.push('/privacy')}>
+                <Text style={styles.legalLinkText}>Privacy Policy</Text>
+              </Pressable>
+              <Text style={styles.legalSeparator}>·</Text>
+              <Pressable onPress={() => router.push('/rules')}>
+                <Text style={styles.legalLinkText}>Regole Bajuju</Text>
+              </Pressable>
+            </View>
           </View>
-
-          <Text style={styles.footerText}>
-            Gratis per tutti · Community dal vivo · Bajuju Mobile
-          </Text>
-
-          <View style={styles.legalLinks}>
-            <Pressable onPress={() => router.push('/privacy')}>
-              <Text style={styles.legalLinkText}>Privacy Policy</Text>
-            </Pressable>
-
-            <Text style={styles.legalSeparator}>·</Text>
-
-            <Pressable onPress={() => router.push('/rules')}>
-              <Text style={styles.legalLinkText}>Regole Bajuju</Text>
-            </Pressable>
-          </View>
-        </View>
-      </ScrollView>
-    </SafeAreaView>
+        </ScrollView>
+      </SafeAreaView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  safeArea: {
-    flex: 1,
-    backgroundColor: '#FFF9FC',
-  },
-  loadingBox: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: 24,
-    backgroundColor: '#FFF9FC',
-  },
-  loadingText: {
-    marginTop: 14,
-    fontSize: 16,
-    fontFamily: 'FredokaBold',
-    color: '#E43F98',
-  },
-  container: {
-    flexGrow: 1,
-    justifyContent: 'center',
-    padding: 22,
-    backgroundColor: '#FFF9FC',
-  },
-  heroCard: {
-    width: '100%',
-    alignItems: 'center',
-    borderRadius: 34,
-    paddingVertical: 34,
-    paddingHorizontal: 20,
-    backgroundColor: '#ffffff',
-    borderWidth: 1,
-    borderColor: '#F3C6DC',
-    shadowColor: '#E43F98',
-    shadowOpacity: 0.12,
-    shadowRadius: 18,
-    shadowOffset: { width: 0, height: 8 },
-    elevation: 5,
-  },
-  logoCircle: {
-    width: 230,
-    height: 230,
-    borderRadius: 115,
-    backgroundColor: '#FFF0F7',
-    borderWidth: 2,
-    borderColor: '#ffc2df',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 18,
-    overflow: 'hidden',
-  },
-  logoImage: {
-    width: 205,
-    height: 205,
-  },
-  brand: {
-    fontSize: 48,
-    fontFamily: 'FredokaBold',
-    color: '#E43F98',
-    letterSpacing: -0.8,
-  },
-  claim: {
-    marginTop: 4,
-    fontSize: 20,
-    fontFamily: 'FredokaBold',
-    color: '#E43F98',
-  },
-  description: {
-    marginTop: 16,
-    maxWidth: 310,
-    fontSize: 16,
-    lineHeight: 23,
-    fontFamily: 'FredokaBold',
-    color: '#8D5E77',
-    textAlign: 'center',
-  },
-  actions: {
-    width: '100%',
-    marginTop: 28,
-    gap: 12,
-  },
-  primaryButton: {
-    height: 54,
-    borderRadius: 20,
-    backgroundColor: '#E43F98',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  primaryButtonText: {
-    color: '#ffffff',
-    fontSize: 17,
-    fontFamily: 'FredokaBold',
-  },
-  secondaryButton: {
-    height: 54,
-    borderRadius: 20,
-    backgroundColor: '#FFF0F7',
-    borderWidth: 1,
-    borderColor: '#E43F98',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  secondaryButtonText: {
-    color: '#E43F98',
-    fontSize: 17,
-    fontFamily: 'FredokaBold',
-  },
-  footerText: {
-    marginTop: 18,
-    fontSize: 12,
-    lineHeight: 18,
-    fontFamily: 'FredokaBold',
-    color: '#4B0C2D',
-    textAlign: 'center',
-  },
-  legalLinks: {
-    marginTop: 12,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-  },
-  legalLinkText: {
-    fontSize: 12,
-    fontFamily: 'FredokaBold',
-    color: '#E43F98',
-    textDecorationLine: 'underline',
-  },
-  legalSeparator: {
-    fontSize: 13,
-    fontFamily: 'FredokaBold',
-    color: '#4B0C2D',
-  },
+  safeArea: { flex: 1, backgroundColor: '#2A0A1B' },
+  loadingBox: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, backgroundColor: '#2A0A1B' },
+  loadingText: { marginTop: 14, fontSize: 16, fontFamily: 'FredokaBold', color: '#FF9FD0' },
+  screen: { flex: 1, backgroundColor: '#2A0A1B' },
+  glow: { position: 'absolute', top: -120, alignSelf: 'center', width: 460, height: 460, borderRadius: 230, backgroundColor: 'rgba(228,63,152,0.14)' },
+  container: { flexGrow: 1, justifyContent: 'space-between', paddingHorizontal: 24, paddingTop: 40, paddingBottom: 26 },
+  top: { alignItems: 'center' },
+  logoRing: { width: 196, height: 196, borderRadius: 98, padding: 6, backgroundColor: 'rgba(228,63,152,0.35)', borderWidth: 2, borderColor: 'rgba(255,159,208,0.55)', marginBottom: 26 },
+  logoCircle: { flex: 1, borderRadius: 92, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  logoImage: { width: 170, height: 170 },
+  claim: { marginTop: 2, fontSize: 14, fontFamily: 'FredokaBold', color: '#FF9FD0', letterSpacing: 2.4 },
+  headline: { fontSize: 52, lineHeight: 58, fontFamily: 'FredokaBold', color: '#FFFFFF', textAlign: 'center', letterSpacing: -0.6 },
+  description: { marginTop: 14, maxWidth: 320, fontSize: 16, lineHeight: 23, fontFamily: 'FredokaMedium', color: 'rgba(255,255,255,0.75)', textAlign: 'center' },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8, marginTop: 18 },
+  chip: { overflow: 'hidden', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.1)', color: '#FFFFFF', fontFamily: 'FredokaSemiBold', fontSize: 13 },
+  actions: { width: '100%', marginTop: 30, gap: 12 },
+  primaryButton: { height: 58, borderRadius: 999, backgroundColor: '#E43F98', alignItems: 'center', justifyContent: 'center', shadowColor: '#E43F98', shadowOpacity: 0.5, shadowRadius: 16, shadowOffset: { width: 0, height: 6 }, elevation: 8 },
+  primaryButtonText: { color: '#FFFFFF', fontSize: 18, fontFamily: 'FredokaBold' },
+  secondaryButton: { height: 58, borderRadius: 999, borderWidth: 2, borderColor: 'rgba(255,255,255,0.85)', alignItems: 'center', justifyContent: 'center' },
+  secondaryButtonText: { color: '#FFFFFF', fontSize: 18, fontFamily: 'FredokaBold' },
+  pressed: { opacity: 0.85 },
+  legalLinks: { marginTop: 8, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
+  legalLinkText: { fontSize: 13, fontFamily: 'FredokaSemiBold', color: '#FF9FD0', textDecorationLine: 'underline' },
+  legalSeparator: { fontSize: 13, fontFamily: 'FredokaBold', color: 'rgba(255,255,255,0.5)' },
 });

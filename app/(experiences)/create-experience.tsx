@@ -47,6 +47,9 @@ import { trackBajujuEvent } from '../../src/utils/bajujuAnalytics';
 import { sendBajujuPushNotification } from '../../src/utils/bajujuNotifications';
 import { KeyboardAwareScrollView } from '../../src/components/KeyboardAwareScrollView';
 
+// Nessun locale Bajuju ancora attivo: scelta del locale nascosta (logica conservata).
+const SHOW_BAJUJU_LOCATION_PICKER = false;
+
 function categoryToDatabaseValue(value: string) {
   switch (value) {
     case 'Cena': return 'cena';
@@ -698,7 +701,7 @@ export default function CreateExperienceScreen() {
             </>
           ) : (
             <>
-              {locationOptions.length > 0 ? (
+              {SHOW_BAJUJU_LOCATION_PICKER && locationOptions.length > 0 ? (
                 <>
                   <Text style={styles.label}>Si svolge in un locale Bajuju? (facoltativo)</Text>
                   <TextInput
@@ -723,8 +726,10 @@ export default function CreateExperienceScreen() {
                 </>
               ) : null}
 
-              <Text style={styles.label}>Indirizzo</Text>
+              <Text style={styles.label}>Luogo (digita indirizzo o nome del locale)</Text>
               <AddressAutocompleteField
+                label=""
+                placeholder="Es. Bar Centrale o Via Roma 12, Bergamo"
                 value={meetingPlace}
                 resolvedAddress={resolvedAddress}
                 onValueChange={setMeetingPlace}

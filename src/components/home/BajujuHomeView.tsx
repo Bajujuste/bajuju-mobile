@@ -30,6 +30,7 @@ import { EventCardImage } from '../events/EventCardImage';
 import { PendingRequestsBadge } from '../common/PendingRequestsBadge';
 import { useMyPendingJoinRequests } from '../../hooks/useMyPendingJoinRequests';
 import { PROMO_GOLD, PROMO_LABEL } from '../../lib/promotedEvents';
+import { PosterCard } from '../events/PosterCard';
 
 // Contorno oro del titolo "Eventi premium": copie dorate spostate tutto intorno al testo.
 const GOLD_OUTLINE: Array<[number, number]> = [[-1.6, 0], [1.6, 0], [0, -1.6], [0, 1.6], [-1.2, -1.2], [1.2, -1.2], [-1.2, 1.2], [1.2, 1.2]];
@@ -153,6 +154,26 @@ export function BajujuHomeView({
     const dateParts = splitDate(event.date);
     const time = (String(event.date || '').match(/\d{1,2}:\d{2}/) || [''])[0];
     const distance = Number.isFinite(event.distanceKm) ? (event.distanceKm < 1 ? `${Math.round(event.distanceKm * 1000)} m` : `${event.distanceKm.toFixed(1).replace('.', ',')} km`) : '';
+    if (event.promoted) {
+      return (
+        <PosterCard
+          key={event.id}
+          promoted
+          width={posterWidth}
+          height={posterHeight}
+          photoUrl={event.photoUrl}
+          date={dateParts}
+          topRight={distance}
+          kicker={`${getExperienceCategoryIcon(event.category)} ${normalizeExperienceCategory(event.category).toUpperCase()}${time ? `  ·  ORE ${time}` : ''}`}
+          title={event.title}
+          meta={`${event.city}${event.organizerName ? ` · di ${event.organizerName}` : ''}`}
+          accessibilityLabel={`Apri esperienza ${event.title}`}
+          onPress={() => onOpenExperience(event.id)}
+        >
+          <PendingRequestsBadge count={pendingRequests.activities[event.id]} style={styles.pendingBadge} />
+        </PosterCard>
+      );
+    }
     return (
       <Pressable key={event.id} style={({ pressed }) => [styles.poster, { width: posterWidth, height: posterHeight }, event.promoted && styles.posterPromo, pressed && styles.pressed]} onPress={() => onOpenExperience(event.id)} accessibilityRole="button" accessibilityLabel={`Apri esperienza ${event.title}`}>
         {event.photoUrl ? <EventCardImage uri={event.photoUrl} style={StyleSheet.absoluteFill as any} resizeMode="cover" /> : <View style={[StyleSheet.absoluteFill, styles.eventPlaceholder]}><BajujuIcon name="pin" size={30} color={COLORS.pink} /></View>}

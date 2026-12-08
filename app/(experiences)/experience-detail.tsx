@@ -62,6 +62,11 @@ import { meetingPlaceOneLine, splitMeetingPlace } from '../../src/utils/meetingP
 
 const bajujuLogo = require('../../assets/brand/bajuju-logo.png');
 
+
+const PREMIUM_CHAT_OPEN_DAYS_BEFORE = 7;
+const PREMIUM_CHAT_LOCKED_TEXT =
+  'La Chat verrà attivata 7 giorni prima dell’evento per evitare l’arrivo di notifiche indesiderate.\n\nPer qualsiasi info sull’evento utilizza il tasto Chiedi a Bajuju presente in home';
+
 type ActivityRow = {
   id?: string;
   creator_id?: string | null;
@@ -467,8 +472,18 @@ export default function ExperienceDetailScreen() {
   const writesAsBajuju = isCurrentUserAdmin && !isOrganizer && !isParticipant;
   const canUseChat = isOrganizer || isParticipant || isCurrentUserAdmin;
   const canShowInviteOut = canUseChat && canInviteOutAfterExperience(experience);
-  // Eventi premium (promozionali): niente chat, per nessuno. Resta solo la Galleria.
-  const chatHidden = promotedRestricted;
+  // Eventi premium (promozionali): la chat c'è, ma gli utenti possono scrivere solo dagli ultimi 7 giorni
+  // prima dell'evento (meno notifiche indesiderate). Gli admin scrivono sempre. Blocco anche in DB (policy RLS).
+  const premiumChatOpensAt = useMemo(() => {
+    if (!experience?.activity_date) return null;
+    const time = experience.activity_time ? String(experience.activity_time).slice(0, 8) : '00:00:00';
+    const start = new Date(`${experience.activity_date}T${time}`);
+    if (Number.isNaN(start.getTime())) return null;
+    return start.getTime() - PREMIUM_CHAT_OPEN_DAYS_BEFORE * 24 * 60 * 60 * 1000;
+  }, [experience?.activity_date, experience?.activity_time]);
+  const premiumChatLocked =
+    promotedRestricted && !isCurrentUserAdmin && premiumChatOpensAt !== null && Date.now() < premiumChatOpensAt;
+  const chatHidden = false;
   const visibleTab: 'chat' | 'gallery' = chatHidden ? 'gallery' : activeTab;
 
   useChatLiveRefresh(experienceId && canUseChat && !chatHidden ? () => void loadMessages(experienceId) : null);
@@ -1087,6 +1102,8 @@ export default function ExperienceDetailScreen() {
       }
       return;
     }
+
+    if (premiumChatLocked) return;
 
     setSendingMessage(true);
 
@@ -1963,7 +1980,7 @@ export default function ExperienceDetailScreen() {
                     </Text>
                   ) : (
                     <View>
-                      {messages.length === 0 ? (
+                      {premiumChatLocked && messages.length === 0 ? null : messages.length === 0 ? (
                         <Text style={styles.emptySmallText}>Ancora nessun messaggio.</Text>
                       ) : (
                         <View style={styles.chatBox}>
@@ -2088,6 +2105,13 @@ export default function ExperienceDetailScreen() {
                         <Text style={styles.emptySmallText}>{ADMIN_AS_BAJUJU_HINT}</Text>
                       ) : null}
 
+                      {premiumChatLocked ? (
+                        <View style={styles.premiumChatLockedBox}>
+                          <Ionicons name="lock-closed" size={22} color={BAJUJU_COLORS.brightPink} />
+                          <Text style={styles.premiumChatLockedText}>{PREMIUM_CHAT_LOCKED_TEXT}</Text>
+                        </View>
+                      ) : null}
+
                       <BajujuReactionPicker
                         visible={Boolean(reactingTo)}
                         selected={reactingTo ? reactions.myReactionFor(reactingTo) : null}
@@ -2099,6 +2123,7 @@ export default function ExperienceDetailScreen() {
                         }}
                       />
 
+                      {!premiumChatLocked ? (
                       <View style={styles.chatInputRow}>
                         {currentUserId ? (
                           <BajujuChatPhotoButton
@@ -2151,6 +2176,7 @@ export default function ExperienceDetailScreen() {
                           )}
                         </Pressable>
                       </View>
+                      ) : null}
                     </View>
                   )
                 ) : (
@@ -2837,6 +2863,24 @@ const styles = StyleSheet.create({
     fontSize: 14,
     lineHeight: 20,
     padding: 14,
+    textAlign: 'center',
+  },
+  premiumChatLockedBox: {
+    alignItems: 'center',
+    backgroundColor: '#F7EEF3',
+    borderRadius: 24,
+    gap: 10,
+    justifyContent: 'center',
+    marginTop: 12,
+    minHeight: 180,
+    paddingHorizontal: 22,
+    paddingVertical: 26,
+  },
+  premiumChatLockedText: {
+    color: C.plum,
+    fontFamily: F.regular,
+    fontSize: 15,
+    lineHeight: 22,
     textAlign: 'center',
   },
   chatBox: {

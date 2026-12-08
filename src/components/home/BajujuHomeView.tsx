@@ -31,6 +31,9 @@ import { PendingRequestsBadge } from '../common/PendingRequestsBadge';
 import { useMyPendingJoinRequests } from '../../hooks/useMyPendingJoinRequests';
 import { PROMO_GOLD, PROMO_LABEL } from '../../lib/promotedEvents';
 
+// Contorno oro del titolo "Eventi premium": copie dorate spostate tutto intorno al testo.
+const GOLD_OUTLINE: Array<[number, number]> = [[-1.6, 0], [1.6, 0], [0, -1.6], [0, 1.6], [-1.2, -1.2], [1.2, -1.2], [-1.2, 1.2], [1.2, 1.2]];
+
 const bajujuLogo = require('../../../assets/brand/bajuju-logo.png');
 const discountsImage = require('../../../assets/images/sconti-panda.jpg');
 // Sezione Sconti nascosta per ora (stefano, 29/11): rimettere true per farla ricomparire in Home.
@@ -158,7 +161,7 @@ export function BajujuHomeView({
           {dateParts ? (
             <View style={[styles.dateBadge, event.promoted && styles.dateBadgePromo]}>
               <Text maxFontSizeMultiplier={1.15} style={styles.dateDay}>{dateParts.day}</Text>
-              <Text maxFontSizeMultiplier={1.15} style={styles.dateMonth}>{dateParts.month}</Text>
+              <Text maxFontSizeMultiplier={1.15} style={[styles.dateMonth, event.promoted && { color: PROMO_GOLD }]}>{dateParts.month}</Text>
             </View>
           ) : <View />}
           <View style={styles.posterTopRight}>
@@ -302,7 +305,12 @@ export function BajujuHomeView({
           {premiumExperiences.length > 0 ? (
             <>
               <View style={styles.sectionHeader}>
-                <Text style={styles.sectionTitle}>Eventi premium</Text>
+                <View>
+                  {GOLD_OUTLINE.map(([dx, dy], index) => (
+                    <Text key={index} style={[styles.sectionTitle, styles.goldOutline, { transform: [{ translateX: dx }, { translateY: dy }] }]} maxFontSizeMultiplier={1.15} accessible={false}>Eventi premium</Text>
+                  ))}
+                  <Text style={styles.sectionTitle} maxFontSizeMultiplier={1.15}>Eventi premium</Text>
+                </View>
               </View>
               <FlatList
                 horizontal
@@ -546,6 +554,7 @@ const styles = StyleSheet.create({
   askTitle: { marginTop: 1, color: COLORS.pink, fontFamily: 'FredokaBold', fontSize: 18 },
   sectionHeader: { marginTop: 10, marginBottom: 4, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   sectionTitle: { color: COLORS.plum, fontFamily: 'FredokaBold', fontSize: 24, letterSpacing: -0.6 },
+  goldOutline: { position: 'absolute', left: 0, top: 0, color: PROMO_GOLD },
   seeAllButton: { minHeight: 36, justifyContent: 'center' },
   seeAllLink: { color: COLORS.accentText, fontFamily: 'FredokaSemiBold', fontSize: 15 },
   horizontalSection: { marginHorizontal: -16 },

@@ -481,8 +481,16 @@ export default function ExperienceDetailScreen() {
     if (Number.isNaN(start.getTime())) return null;
     return start.getTime() - PREMIUM_CHAT_OPEN_DAYS_BEFORE * 24 * 60 * 60 * 1000;
   }, [experience?.activity_date, experience?.activity_time]);
-  const premiumChatLocked =
-    isPromoted && !isCurrentUserAdmin && premiumChatOpensAt !== null && Date.now() < premiumChatOpensAt;
+  // Prima dei 7 giorni: la scritta resta come ultimo messaggio in fondo alla chat (per tutti) e sparisce da sola a 7 giorni.
+  const [nowTick, setNowTick] = useState(() => Date.now());
+  useEffect(() => {
+    if (premiumChatOpensAt === null || nowTick >= premiumChatOpensAt) return;
+    const timer = setTimeout(() => setNowTick(Date.now()), Math.min(premiumChatOpensAt - nowTick + 1000, 60 * 60 * 1000));
+    return () => clearTimeout(timer);
+  }, [premiumChatOpensAt, nowTick]);
+  const premiumChatBeforeOpen = isPromoted && premiumChatOpensAt !== null && nowTick < premiumChatOpensAt;
+  // Organizzatore e admin scrivono sempre; gli altri solo dagli ultimi 7 giorni.
+  const premiumChatLocked = premiumChatBeforeOpen && !isCurrentUserAdmin && !isOrganizer;
   const chatHidden = false;
   const visibleTab: 'chat' | 'gallery' = chatHidden ? 'gallery' : activeTab;
 
@@ -1980,7 +1988,7 @@ export default function ExperienceDetailScreen() {
                     </Text>
                   ) : (
                     <View>
-                      {premiumChatLocked && messages.length === 0 ? null : messages.length === 0 ? (
+                      {!premiumChatBeforeOpen && messages.length === 0 ? (
                         <Text style={styles.emptySmallText}>Ancora nessun messaggio.</Text>
                       ) : (
                         <View style={styles.chatBox}>
@@ -2084,6 +2092,12 @@ export default function ExperienceDetailScreen() {
                               </React.Fragment>
                             );
                           })}
+                          {premiumChatBeforeOpen ? (
+                            <View style={styles.premiumChatLockedBox}>
+                              <Ionicons name="lock-closed" size={20} color={BAJUJU_COLORS.brightPink} />
+                              <Text style={styles.premiumChatLockedText}>{PREMIUM_CHAT_LOCKED_TEXT}</Text>
+                            </View>
+                          ) : null}
                         </ScrollView>
                         {!chatAtBottom ? (
                           <Pressable
@@ -2105,12 +2119,6 @@ export default function ExperienceDetailScreen() {
                         <Text style={styles.emptySmallText}>{ADMIN_AS_BAJUJU_HINT}</Text>
                       ) : null}
 
-                      {premiumChatLocked ? (
-                        <View style={styles.premiumChatLockedBox}>
-                          <Ionicons name="lock-closed" size={22} color={BAJUJU_COLORS.brightPink} />
-                          <Text style={styles.premiumChatLockedText}>{PREMIUM_CHAT_LOCKED_TEXT}</Text>
-                        </View>
-                      ) : null}
 
                       <BajujuReactionPicker
                         visible={Boolean(reactingTo)}
@@ -2867,14 +2875,16 @@ const styles = StyleSheet.create({
   },
   premiumChatLockedBox: {
     alignItems: 'center',
-    backgroundColor: '#F7EEF3',
-    borderRadius: 24,
-    gap: 10,
-    justifyContent: 'center',
-    marginTop: 12,
-    minHeight: 180,
-    paddingHorizontal: 22,
-    paddingVertical: 26,
+    alignSelf: 'center',
+    backgroundColor: C.white,
+    borderColor: C.line,
+    borderRadius: 20,
+    borderWidth: 1,
+    gap: 8,
+    marginTop: 4,
+    maxWidth: '92%',
+    paddingHorizontal: 18,
+    paddingVertical: 16,
   },
   premiumChatLockedText: {
     color: C.plum,

@@ -15,6 +15,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { BajujuIcon } from '../../src/components/icons/BajujuIcon';
 import { BajujuBottomNav } from '../../src/components/navigation/BajujuBottomNav';
 import { BajujuProfileButton } from '../../src/components/navigation/BajujuProfileButton';
+import { posterDateFromIso } from '../../src/components/events/PosterCard';
 import { EventCardImage } from '../../src/components/events/EventCardImage';
 import { PendingRequestsBadge } from '../../src/components/common/PendingRequestsBadge';
 import { useMyPendingJoinRequests } from '../../src/hooks/useMyPendingJoinRequests';
@@ -271,16 +272,12 @@ export default function MyEventsScreen() {
           pressed && styles.pressed,
         ]}
       >
-        <View>
-          <EventCardImage
-            uri={String(item.photo_url || '')}
-            fallback={bajujuLogo}
-            resizeMode="cover"
-            style={styles.eventImage}
-          />
+        <View style={styles.ticketStub}>
+          <Text style={styles.ticketDay}>{posterDateFromIso(item.activity_date)?.day || '•'}</Text>
+          <Text style={styles.ticketMonth}>{posterDateFromIso(item.activity_date)?.month || ''}</Text>
           <PendingRequestsBadge count={organizedByMe ? pendingRequests.activities[String(item.id)] : 0} style={styles.pendingBadge} />
         </View>
-
+        <View style={styles.ticketCut} />
         <View style={styles.eventBody}>
           <Text style={[styles.eventTitle, cancelled && styles.eventTitleCancelled]} numberOfLines={2}>
             {item.title || 'Esperienza Bajuju'}
@@ -299,7 +296,12 @@ export default function MyEventsScreen() {
           ) : null}
         </View>
 
-        <Ionicons name="chevron-forward" size={20} color={BAJUJU_COLORS.pink} />
+        <EventCardImage
+          uri={String(item.photo_url || '')}
+          fallback={bajujuLogo}
+          resizeMode="cover"
+          style={styles.ticketPhoto}
+        />
       </Pressable>
     );
   }
@@ -410,9 +412,14 @@ export default function MyEventsScreen() {
 }
 
 const styles = StyleSheet.create({
+  ticketStub: { width: 70, alignSelf: 'stretch', backgroundColor: BAJUJU_COLORS.pink, alignItems: 'center', justifyContent: 'center' },
+  ticketDay: { color: '#FFFFFF', fontFamily: 'FredokaBold', fontSize: 28, lineHeight: 30 },
+  ticketMonth: { color: '#FFFFFF', fontFamily: 'FredokaBold', fontSize: 12, letterSpacing: 1.5 },
+  ticketCut: { width: 0, height: '70%', borderLeftWidth: 2, borderStyle: 'dashed', borderColor: 'rgba(255,255,255,0.35)' },
+  ticketPhoto: { width: 64, height: 64, borderRadius: 16, marginRight: 12 },
   safeArea: {
     flex: 1,
-    backgroundColor: BAJUJU_COLORS.background,
+    backgroundColor: '#FFFFFF',
   },
   container: {
     paddingHorizontal: 18,
@@ -446,9 +453,8 @@ const styles = StyleSheet.create({
     padding: 4,
     marginBottom: 6,
     borderRadius: 999,
-    borderWidth: 1,
-    borderColor: BAJUJU_COLORS.line,
-    backgroundColor: BAJUJU_COLORS.white,
+    borderWidth: 0,
+    backgroundColor: '#F7EEF3',
   },
   tabButton: {
     flex: 1,
@@ -460,7 +466,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   tabButtonSelected: {
-    backgroundColor: BAJUJU_COLORS.pink,
+    backgroundColor: BAJUJU_COLORS.plum,
   },
   tabText: {
     color: '#7A3C5E',
@@ -512,21 +518,17 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   eventCard: {
-    padding: 10,
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: BAJUJU_COLORS.line,
-    backgroundColor: BAJUJU_COLORS.white,
+    minHeight: 92,
+    borderRadius: 22,
+    overflow: 'hidden',
+    backgroundColor: BAJUJU_COLORS.plum,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    ...BAJUJU_SHADOW,
-    shadowOpacity: 0.06,
-    elevation: 1,
+    gap: 0,
   },
   eventCardCurrent: {
+    borderWidth: 3,
     borderColor: '#E7C56A',
-    backgroundColor: '#FFFDF5',
   },
   pendingBadge: { top: -6, right: -6 },
   eventImage: {
@@ -539,6 +541,8 @@ const styles = StyleSheet.create({
     flex: 1,
     minWidth: 0,
     gap: 3,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
   },
   badgesRow: {
     flexDirection: 'row',
@@ -573,7 +577,7 @@ const styles = StyleSheet.create({
     fontSize: 12,
   },
   eventTitle: {
-    color: BAJUJU_COLORS.plum,
+    color: '#FFFFFF',
     fontFamily: BAJUJU_FONTS.bold,
     fontSize: 17,
     lineHeight: 20,
@@ -582,7 +586,7 @@ const styles = StyleSheet.create({
     color: BAJUJU_COLORS.muted,
   },
   eventMeta: {
-    color: '#8D5E77',
+    color: 'rgba(255,255,255,0.75)',
     fontFamily: BAJUJU_FONTS.medium,
     fontSize: 14,
   },

@@ -179,7 +179,7 @@ export function AddressAutocompleteField({
 
   return (
     <View style={styles.container}>
-      <Text style={styles.label}>{label}</Text>
+      {label ? <Text style={styles.label}>{label}</Text> : null}
 
       <View style={styles.inputWrap}>
         <TextInput

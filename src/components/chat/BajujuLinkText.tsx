@@ -16,10 +16,11 @@ type Props = {
   linksEnabled: boolean;
   style?: StyleProp<TextStyle>;
   linkStyle?: StyleProp<TextStyle>;
+  numberOfLines?: number;
 };
 
-export function BajujuLinkText({ text, linksEnabled, style, linkStyle }: Props) {
-  if (!linksEnabled || !text) return <Text style={style}>{text}</Text>;
+export function BajujuLinkText({ text, linksEnabled, style, linkStyle, numberOfLines }: Props) {
+  if (!linksEnabled || !text) return <Text style={style} numberOfLines={numberOfLines}>{text}</Text>;
 
   const parts: React.ReactNode[] = [];
   let lastIndex = 0;
@@ -49,5 +50,5 @@ export function BajujuLinkText({ text, linksEnabled, style, linkStyle }: Props) 
   }
   if (lastIndex < text.length) parts.push(text.slice(lastIndex));
 
-  return <Text style={style}>{parts}</Text>;
+  return <Text style={style} numberOfLines={numberOfLines}>{parts}</Text>;
 }

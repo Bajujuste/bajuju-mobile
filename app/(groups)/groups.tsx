@@ -1,3 +1,4 @@
+import { PosterCard } from '../../src/components/events/PosterCard';
 import { router, useFocusEffect } from 'expo-router';
 import React, { useCallback, useEffect, useState } from 'react';
 import {
@@ -194,7 +195,7 @@ export default function GroupsScreen() {
           onPress={() => router.push('/create-group' as any)}
           style={({ pressed }) => [styles.createGroupButton, pressed && styles.pressed]}
         >
-          <BajujuIcon name="plus" size={20} color="#167A49" />
+          <BajujuIcon name="plus" size={20} color="#FFFFFF" />
           <Text style={styles.createGroupText}>Crea gruppo</Text>
         </Pressable>
 
@@ -298,61 +299,38 @@ function GroupCard({ group, owned, pendingCount, width, onPress }: { group: Baju
   const place = group.city || group.province;
 
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={`Apri il gruppo ${group.name}`}
-      style={({ pressed }) => [styles.groupCard, { width }, pressed && styles.pressed]}
-      onPress={onPress}
-    >
-      <View style={styles.imageBox}>
-        {group.coverUrl ? (
-          <Image source={{ uri: group.coverUrl }} style={styles.image} resizeMode="cover" />
-        ) : (
-          <View style={styles.imagePlaceholder}><BajujuIcon name="group" size={44} color={BAJUJU_COLORS.pink} /></View>
-        )}
-        {group.category ? <Text style={[styles.imageChip, styles.categoryChip]} numberOfLines={1}>{group.category}</Text> : null}
-        {distance ? <Text style={[styles.imageChip, styles.distanceChip]}>{distance}</Text> : null}
-        {owned ? (
-          <Text style={[styles.imageChip, styles.joinedChip, styles.ownerChip]}>Proprietario</Text>
-        ) : group.joinedByMe ? (
-          <Text style={[styles.imageChip, styles.joinedChip]}>Sei iscritto</Text>
-        ) : null}
-        <PendingRequestsBadge count={pendingCount} style={styles.pendingBadge} />
-      </View>
-      <View style={styles.cardBody}>
-        <Text style={styles.cardTitle} numberOfLines={2}>{group.name}</Text>
-        {place ? (
-          <View style={styles.metaRow}>
-            <BajujuIcon name="pin" size={16} color="#C2287A" />
-            <Text style={styles.cardMeta} numberOfLines={1}>{place}</Text>
-          </View>
-        ) : null}
-        <View style={styles.metaRow}>
-          <BajujuIcon name="group" size={16} color="#C2287A" />
-          <Text style={styles.cardMeta} numberOfLines={1}>
-            {group.memberCount} {group.memberCount === 1 ? 'iscritto' : 'iscritti'}
-          </Text>
-        </View>
-      </View>
-    </Pressable>
+    <View style={{ width }}>
+      <PosterCard
+        accessibilityLabel={`Apri il gruppo ${group.name}`}
+        onPress={onPress}
+        photoUrl={group.coverUrl}
+        width={width}
+        height={230}
+        topRight={distance || undefined}
+        kicker={group.category ? group.category.toUpperCase() : 'GRUPPO'}
+        title={group.name}
+        meta={`${place ? `${place} · ` : ''}${group.memberCount} ${group.memberCount === 1 ? 'iscritto' : 'iscritti'}`}
+        pill={owned ? 'Proprietario' : group.joinedByMe ? 'Sei iscritto' : undefined}
+      />
+      <PendingRequestsBadge count={pendingCount} style={styles.pendingBadge} />
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  safeArea: { flex: 1, backgroundColor: BAJUJU_COLORS.background },
+  safeArea: { flex: 1, backgroundColor: '#FFFFFF' },
   container: { padding: 16, paddingTop: 20, paddingBottom: 150 },
   pressed: { opacity: 0.85 },
   screenHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
-  screenTitle: { color: BAJUJU_COLORS.plum, fontFamily: BAJUJU_FONTS.bold, fontSize: 28, letterSpacing: -0.5 },
+  screenTitle: { color: BAJUJU_COLORS.plum, fontFamily: BAJUJU_FONTS.bold, fontSize: 30, letterSpacing: -0.8 },
   subtitle: { marginTop: 4, color: BAJUJU_COLORS.muted, fontFamily: BAJUJU_FONTS.medium, fontSize: 14, lineHeight: 19 },
   searchBox: {
     height: 50,
     marginTop: 14,
     paddingHorizontal: 14,
     borderRadius: 999,
-    borderWidth: 1,
-    borderColor: BAJUJU_COLORS.line,
-    backgroundColor: '#fff',
+    borderWidth: 0,
+    backgroundColor: '#F7EEF3',
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
@@ -365,32 +343,30 @@ const styles = StyleSheet.create({
     flex: 1,
     height: 40,
     borderRadius: 999,
-    borderWidth: 1,
-    borderColor: BAJUJU_COLORS.line,
-    backgroundColor: '#fff',
+    borderWidth: 0,
+    backgroundColor: '#F7EEF3',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  filterChipActive: { backgroundColor: BAJUJU_COLORS.pink, borderColor: BAJUJU_COLORS.pink },
+  filterChipActive: { backgroundColor: BAJUJU_COLORS.plum, borderColor: BAJUJU_COLORS.plum },
   filterText: { color: BAJUJU_COLORS.plum, fontFamily: BAJUJU_FONTS.semiBold, fontSize: 14 },
   filterTextActive: { color: '#FFFFFF' },
   createGroupButton: {
     height: 46,
     marginTop: 12,
     borderRadius: 999,
-    borderWidth: 1,
-    borderColor: '#9EDDBC',
-    backgroundColor: '#F6FCF8',
+    borderWidth: 0,
+    backgroundColor: BAJUJU_COLORS.pink,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
   },
-  createGroupText: { color: '#167A49', fontFamily: BAJUJU_FONTS.semiBold, fontSize: 15 },
+  createGroupText: { color: '#FFFFFF', fontFamily: BAJUJU_FONTS.semiBold, fontSize: 15 },
   section: { marginTop: 24 },
   sectionHeader: { marginBottom: 12 },
   sectionTitleRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: 8 },
-  sectionTitle: { color: BAJUJU_COLORS.plum, fontFamily: BAJUJU_FONTS.bold, fontSize: 21 },
+  sectionTitle: { color: BAJUJU_COLORS.plum, fontFamily: BAJUJU_FONTS.bold, fontSize: 24, letterSpacing: -0.5 },
   sectionCount: { color: BAJUJU_COLORS.muted, fontFamily: BAJUJU_FONTS.medium, fontSize: 14 },
   sectionHint: { marginTop: 3, color: '#8F5573', fontFamily: BAJUJU_FONTS.medium, fontSize: 13, lineHeight: 18 },
   cardsRow: { gap: 12, paddingRight: 16, paddingBottom: 8 },

@@ -50,6 +50,7 @@ export function BajujuReactionPicker({
   onSelect,
   onClose,
   onReport,
+  extraAction,
 }: {
   visible: boolean;
   selected?: string | null;
@@ -57,6 +58,8 @@ export function BajujuReactionPicker({
   onClose: () => void;
   /** Se presente, mostra in fondo il tasto rosso "Segnala messaggio". */
   onReport?: () => void;
+  /** Azione in più sotto le emoji (es. "Fissa in chat"). */
+  extraAction?: { label: string; onPress: () => void } | null;
 }) {
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
@@ -79,6 +82,11 @@ export function BajujuReactionPicker({
           {selected ? (
             <Pressable onPress={() => onSelect(selected)} hitSlop={6} style={styles.removeButton}>
               <Text style={styles.removeText}>Togli la mia reazione</Text>
+            </Pressable>
+          ) : null}
+          {extraAction ? (
+            <Pressable onPress={extraAction.onPress} hitSlop={6} style={styles.extraButton} accessibilityRole="button">
+              <Text style={styles.extraText}>{extraAction.label}</Text>
             </Pressable>
           ) : null}
           {onReport ? (
@@ -139,6 +147,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   reportText: { color: '#D92D20', fontSize: 14, fontFamily: BAJUJU_FONTS.bold },
+  extraButton: {
+    marginTop: 14,
+    paddingVertical: 10,
+    paddingHorizontal: 18,
+    borderRadius: 999,
+    backgroundColor: PINK,
+  },
+  extraText: { color: '#fff', fontSize: 14, fontFamily: BAJUJU_FONTS.bold },
   closeButton: { marginTop: 12 },
   closeText: { color: BAJUJU_COLORS.muted, fontSize: 13, fontFamily: BAJUJU_FONTS.semiBold },
 });

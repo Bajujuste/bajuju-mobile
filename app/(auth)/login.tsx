@@ -1,3 +1,4 @@
+import { LinearGradient } from 'expo-linear-gradient';
 import { router, useLocalSearchParams } from 'expo-router';
 import React, { useEffect, useState } from 'react';
 import {
@@ -191,18 +192,25 @@ export default function LoginScreen() {
   }
 
   return (
-    <SafeAreaView style={styles.safeArea}>
+    <SafeAreaView style={[styles.safeArea, ui.safeArea]}>
       <View style={styles.keyboardView}>
-        <KeyboardAwareScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
-          <BajujuBackButton onPress={() => router.replace('/')} accessibilityLabel="Indietro" style={{ alignSelf: 'flex-start', marginBottom: 18 }} />
-
-          <View style={styles.logoBox}>
-            <Image source={bajujuLogo} style={styles.logoImage} resizeMode="contain" />
-            <Text style={styles.logoText}>Accedi</Text>
-            <Text style={styles.subtitle}>Bentornato su Bajuju</Text>
+        <KeyboardAwareScrollView contentContainerStyle={ui.container} keyboardShouldPersistTaps="handled">
+          <View style={ui.hero}>
+            <LinearGradient colors={['#4B0C2D', '#2A0A1B']} style={StyleSheet.absoluteFill} />
+            <View style={ui.glow} />
+            <BajujuBackButton onPress={() => router.replace('/')} accessibilityLabel="Indietro" style={{ alignSelf: 'flex-start', marginBottom: 10 }} />
+            <View style={ui.heroRow}>
+              <View style={ui.logoCircle}>
+                <Image source={bajujuLogo} style={ui.logoImage} resizeMode="contain" />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={ui.kicker}>BENTORNATO SU BAJUJU</Text>
+                <Text style={ui.title}>Accedi</Text>
+              </View>
+            </View>
           </View>
 
-          <View style={styles.card}>
+          <View style={[styles.card, ui.card]}>
             <Text style={styles.description}>
               Entra con lo stesso account che usi su Bajuju.
             </Text>
@@ -218,11 +226,11 @@ export default function LoginScreen() {
               keyboardType="email-address"
               autoComplete="email"
               textContentType="username"
-              style={styles.input}
+              style={[styles.input, ui.field]}
             />
 
             <Text style={styles.label}>Password</Text>
-            <View style={styles.passwordRow}>
+            <View style={[styles.passwordRow, ui.field]}>
               <TextInput
                 value={password}
                 onChangeText={setPassword}
@@ -237,7 +245,7 @@ export default function LoginScreen() {
               />
 
               <Pressable
-                style={styles.passwordToggle}
+                style={[styles.passwordToggle, ui.toggle]}
                 onPress={() => setShowPassword((value) => !value)}
               >
                 <Text style={styles.passwordToggleText}>
@@ -285,7 +293,7 @@ export default function LoginScreen() {
             </View>
 
             <Pressable
-              style={[styles.button, (loading || !acceptedTerms) && styles.buttonDisabled]}
+              style={[styles.button, ui.button, (loading || !acceptedTerms) && styles.buttonDisabled]}
               onPress={handleLogin}
               disabled={loading || !acceptedTerms}
             >
@@ -552,4 +560,21 @@ const styles = StyleSheet.create({
     fontFamily: 'FredokaBold',
     textAlign: 'center',
   },
+});
+
+// Stile nuovo: testata prugna come le altre pagine, foglio bianco con campi morbidi.
+const ui = StyleSheet.create({
+  safeArea: { backgroundColor: '#2A0A1B' },
+  container: { flexGrow: 1, backgroundColor: '#FFFFFF' },
+  hero: { paddingHorizontal: 22, paddingTop: 14, paddingBottom: 48, overflow: 'hidden' },
+  glow: { position: 'absolute', top: -90, right: -60, width: 260, height: 260, borderRadius: 130, backgroundColor: 'rgba(228,63,152,0.28)' },
+  heroRow: { flexDirection: 'row', alignItems: 'center', gap: 16 },
+  logoCircle: { width: 92, height: 92, borderRadius: 46, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center', overflow: 'hidden', borderWidth: 4, borderColor: 'rgba(228,63,152,0.55)' },
+  logoImage: { width: 80, height: 80 },
+  kicker: { color: '#FF9FD0', fontFamily: 'FredokaBold', fontSize: 12, letterSpacing: 1.6 },
+  title: { color: '#FFFFFF', fontFamily: 'FredokaBold', fontSize: 40, letterSpacing: -0.8 },
+  card: { flex: 1, marginTop: -28, borderRadius: 0, borderTopLeftRadius: 30, borderTopRightRadius: 30, borderWidth: 0, shadowOpacity: 0, elevation: 0, paddingTop: 26 },
+  field: { borderWidth: 0, backgroundColor: '#F7EEF3' },
+  toggle: { borderLeftWidth: 0, backgroundColor: '#EFDDE7' },
+  button: { height: 58, borderRadius: 999, shadowColor: '#E43F98', shadowOpacity: 0.35, shadowRadius: 12, shadowOffset: { width: 0, height: 6 }, elevation: 6 },
 });

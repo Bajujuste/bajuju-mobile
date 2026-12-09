@@ -17,6 +17,18 @@ export async function loadPromotedEventIds(): Promise<Set<string>> {
   }
 }
 
+// Eventi premium che restano "normali": cornice dorata e in cima, ma con chat, partecipanti e numero iscritti.
+// Id elencati (separati da virgola) in app_settings.premium_full_features_event_ids.
+export async function loadPremiumFullFeatureEventIds(): Promise<Set<string>> {
+  try {
+    const result = await supabase.from('app_settings').select('setting_value').eq('setting_key', 'premium_full_features_event_ids').maybeSingle();
+    const raw = String(result.data?.setting_value || '');
+    return new Set(raw.split(/[\s,]+/).map((id) => id.trim()).filter(Boolean));
+  } catch {
+    return new Set();
+  }
+}
+
 // Solo admin: aggiunge (o toglie) un evento dagli eventi premium/promozionali.
 export async function setEventPromoted(activityId: string, promoted: boolean) {
   const result = await supabase.rpc('admin_set_event_promoted', {

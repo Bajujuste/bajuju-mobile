@@ -2,6 +2,7 @@ import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import * as ImagePicker from 'expo-image-picker';
 import { LinearGradient } from 'expo-linear-gradient';
+import { posterDateFromIso } from '../../src/components/events/PosterCard';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useBajujuPhotoPicker } from '../../src/components/useBajujuPhotoPicker';
@@ -47,7 +48,7 @@ import { useBajujuMessageReactions } from '../../src/hooks/useBajujuMessageReact
 import { BajujuReactionChips, BajujuReactionPicker } from '../../src/components/chat/BajujuMessageReactions';
 import { BajujuPhotoViewer } from '../../src/components/chat/BajujuPhotoViewer';
 import { CHAT_PHOTO_PLACEHOLDER, chatPhotoCaption } from '../../src/lib/bajujuChatPhotos';
-import { loadPromotedEventIds } from '../../src/lib/promotedEvents';
+import { loadPremiumFullFeatureEventIds, loadPromotedEventIds } from '../../src/lib/promotedEvents';
 import { useBajujuAuthorProfiles } from '../../src/hooks/useBajujuAuthorProfiles';
 import { BajujuCancelEventModal } from '../../src/components/experiences/BajujuCancelEventModal';
 import { BajujuLeaveEventModal } from '../../src/components/experiences/BajujuLeaveEventModal';
@@ -60,6 +61,11 @@ import { effectiveAdminAsync } from '../../src/lib/adminViewMode';
 import { meetingPlaceOneLine, splitMeetingPlace } from '../../src/utils/meetingPlace';
 
 const bajujuLogo = require('../../assets/brand/bajuju-logo.png');
+
+
+const PREMIUM_CHAT_OPEN_DAYS_BEFORE = 7;
+const PREMIUM_CHAT_LOCKED_TEXT =
+  'La Chat verrà attivata 7 giorni prima dell’evento per evitare l’arrivo di notifiche indesiderate.\n\nPer qualsiasi info sull’evento utilizza il tasto Chiedi a Bajuju presente in home';
 
 type ActivityRow = {
   id?: string;
@@ -162,7 +168,11 @@ function formatDateItalian(value: string | null | undefined) {
   if (parts.length !== 3) return value;
 
   const [year, month, day] = parts;
-  return `${day}/${month}/${year}`;
+  const date = new Date(Number(year), Number(month) - 1, Number(day));
+  if (Number.isNaN(date.getTime())) return `${day}/${month}/${year}`;
+  const weekdays = ['Dom', 'Lun', 'Mar', 'Mer', 'Gio', 'Ven', 'Sab'];
+  const months = ['gennaio', 'febbraio', 'marzo', 'aprile', 'maggio', 'giugno', 'luglio', 'agosto', 'settembre', 'ottobre', 'novembre', 'dicembre'];
+  return `${weekdays[date.getDay()]} ${date.getDate()} ${months[date.getMonth()]}`;
 }
 
 function participantIsActive(row: ParticipantRow) {
@@ -319,6 +329,9 @@ export default function ExperienceDetailScreen() {
   const [participants, setParticipants] = useState<ParticipantRow[]>([]);
   const [profiles, setProfiles] = useState<Record<string, ProfileRow>>({});
   const [messages, setMessages] = useState<MessageRow[]>([]);
+  // Messaggio fissato dall'organizzatore (o da un admin): resta sempre visibile sotto la chat.
+  const [pinnedMessage, setPinnedMessage] = useState<MessageRow | null>(null);
+  const [pinnedExpanded, setPinnedExpanded] = useState(false);
   // Profili di chi ha scritto in chat ma non è più tra i partecipanti (es. ha lasciato l'evento).
   const messageAuthorIds = useMemo(
     () => messages.map((item) => String(item.user_id || item.sender_id || '')).filter(Boolean),
@@ -401,12 +414,16 @@ export default function ExperienceDetailScreen() {
   const [removeTarget, setRemoveTarget] = useState<{ userId: string; name: string } | null>(null);
   // Evento promozionale Bajuju: il numero di iscritti non si mostra (solo organizzatore e admin lo vedono).
   const [isPromoted, setIsPromoted] = useState(false);
+  // Premium "normale" (app_settings.premium_full_features_event_ids): resta premium ma con chat e partecipanti come un evento normale.
+  const [promotedFullFeatures, setPromotedFullFeatures] = useState(false);
   useEffect(() => {
     let alive = true;
     void loadPromotedEventIds().then((ids) => { if (alive) setIsPromoted(Boolean(experienceId && ids.has(String(experienceId)))); });
+    void loadPremiumFullFeatureEventIds().then((ids) => { if (alive) setPromotedFullFeatures(Boolean(experienceId && ids.has(String(experienceId)))); });
     return () => { alive = false; };
   }, [experienceId]);
-  const hideParticipantCount = isPromoted && !canEditExperience;
+  const promotedRestricted = isPromoted && !promotedFullFeatures;
+  const hideParticipantCount = promotedRestricted && !canEditExperience;
   const canManageJoinRequests = isOrganizer || isCurrentUserAdmin;
 
   const participantCount = displayedParticipants.length;
@@ -458,11 +475,36 @@ export default function ExperienceDetailScreen() {
   const writesAsBajuju = isCurrentUserAdmin && !isOrganizer && !isParticipant;
   const canUseChat = isOrganizer || isParticipant || isCurrentUserAdmin;
   const canShowInviteOut = canUseChat && canInviteOutAfterExperience(experience);
-  // Eventi premium (promozionali): niente chat, per nessuno. Resta solo la Galleria.
-  const chatHidden = isPromoted;
+  // Eventi premium (promozionali): la chat c'è, ma gli utenti possono scrivere solo dagli ultimi 7 giorni
+  // prima dell'evento (meno notifiche indesiderate). Gli admin scrivono sempre. Blocco anche in DB (policy RLS).
+  const premiumChatOpensAt = useMemo(() => {
+    if (!experience?.activity_date) return null;
+    const time = experience.activity_time ? String(experience.activity_time).slice(0, 8) : '00:00:00';
+    const start = new Date(`${experience.activity_date}T${time}`);
+    if (Number.isNaN(start.getTime())) return null;
+    return start.getTime() - PREMIUM_CHAT_OPEN_DAYS_BEFORE * 24 * 60 * 60 * 1000;
+  }, [experience?.activity_date, experience?.activity_time]);
+  // Prima dei 7 giorni: la scritta resta come ultimo messaggio in fondo alla chat (per tutti) e sparisce da sola a 7 giorni.
+  const [nowTick, setNowTick] = useState(() => Date.now());
+  useEffect(() => {
+    if (premiumChatOpensAt === null || nowTick >= premiumChatOpensAt) return;
+    const timer = setTimeout(() => setNowTick(Date.now()), Math.min(premiumChatOpensAt - nowTick + 1000, 60 * 60 * 1000));
+    return () => clearTimeout(timer);
+  }, [premiumChatOpensAt, nowTick]);
+  const premiumChatBeforeOpen = isPromoted && premiumChatOpensAt !== null && nowTick < premiumChatOpensAt;
+  // Organizzatore e admin scrivono sempre; gli altri solo dagli ultimi 7 giorni.
+  const premiumChatLocked = premiumChatBeforeOpen && !isCurrentUserAdmin && !isOrganizer;
+  const chatHidden = false;
   const visibleTab: 'chat' | 'gallery' = chatHidden ? 'gallery' : activeTab;
 
-  useChatLiveRefresh(experienceId && canUseChat && !chatHidden ? () => void loadMessages(experienceId) : null);
+  useChatLiveRefresh(
+    experienceId && canUseChat && !chatHidden
+      ? () => {
+          void loadMessages(experienceId);
+          void loadPinnedMessage(experienceId);
+        }
+      : null
+  );
 
   const [reactingTo, setReactingTo] = useState<string | null>(null);
   const reactions = useBajujuMessageReactions('activity', experienceId, currentUserId, canUseChat && !chatHidden);
@@ -567,6 +609,28 @@ export default function ExperienceDetailScreen() {
     if (messagesResult.error) return;
 
     setMessages(((messagesResult.data || []) as MessageRow[]).reverse());
+  }, []);
+
+  const loadPinnedMessage = useCallback(async (activityId: string) => {
+    const pinResult = await supabase
+      .from('activity_pinned_messages')
+      .select('message_id')
+      .eq('activity_id', activityId)
+      .maybeSingle();
+    if (pinResult.error) return;
+    const messageId = pinResult.data?.message_id ? String(pinResult.data.message_id) : '';
+    if (!messageId) {
+      setPinnedMessage(null);
+      return;
+    }
+    const messageResult = await supabase
+      .from('activity_messages')
+      .select('*')
+      .eq('id', messageId)
+      .maybeSingle();
+    if (messageResult.error) return;
+    const row = (messageResult.data || null) as MessageRow | null;
+    setPinnedMessage(row && !row.deleted_at ? row : null);
   }, []);
 
   const loadJoinApprovalState = useCallback(async (
@@ -731,17 +795,33 @@ export default function ExperienceDetailScreen() {
         },
         () => {
           void loadMessages(experienceId);
+          void loadPinnedMessage(experienceId);
+        }
+      )
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'activity_pinned_messages',
+          filter: `activity_id=eq.${experienceId}`,
+        },
+        () => {
+          void loadPinnedMessage(experienceId);
         }
       )
       .subscribe((status) => {
         // Dopo una riconnessione recupera i messaggi arrivati mentre il canale era giù.
-        if (status === 'SUBSCRIBED') void loadMessages(experienceId);
+        if (status === 'SUBSCRIBED') {
+          void loadMessages(experienceId);
+          void loadPinnedMessage(experienceId);
+        }
       });
 
     return () => {
       void supabase.removeChannel(channel);
     };
-  }, [experienceId, loadMessages]);
+  }, [experienceId, loadMessages, loadPinnedMessage]);
 
   function showJoinNotificationAsk(title: string, message: string, userId: string) {
     Alert.alert(title, message, [
@@ -1086,6 +1166,8 @@ export default function ExperienceDetailScreen() {
       return;
     }
 
+    if (premiumChatLocked) return;
+
     setSendingMessage(true);
 
     try {
@@ -1211,6 +1293,38 @@ export default function ExperienceDetailScreen() {
         { text: 'Segnala', style: 'destructive', onPress: () => { void reportMessage(item); } },
       ],
     );
+  }
+
+  function canPinMessage(item: MessageRow | undefined) {
+    if (!item || item.deleted_at || !item.id) return false;
+    if (chatJoinLeaveKind(messageText(item))) return false;
+    if (isCurrentUserAdmin) return true;
+    const senderId = String(item.user_id || item.sender_id || '');
+    return isOrganizer && Boolean(currentUserId) && senderId === String(currentUserId);
+  }
+
+  async function setChatPinnedMessage(messageId: string | null) {
+    if (!experienceId) return;
+    const previous = pinnedMessage;
+    if (!messageId) setPinnedMessage(null);
+    const { error } = await supabase.rpc('bajuju_set_pinned_message', {
+      p_activity_id: experienceId,
+      p_message_id: messageId,
+    });
+    if (error) {
+      setPinnedMessage(previous);
+      Alert.alert('Non riuscito', error.message || 'Non è stato possibile aggiornare il messaggio fissato.');
+      return;
+    }
+    setPinnedExpanded(false);
+    await loadPinnedMessage(experienceId);
+  }
+
+  function confirmUnpinMessage() {
+    Alert.alert('Togli messaggio fissato', 'Il messaggio resta in chat, ma non sarà più fissato in basso.', [
+      { text: 'Annulla', style: 'cancel' },
+      { text: 'Togli', style: 'destructive', onPress: () => void setChatPinnedMessage(null) },
+    ]);
   }
 
   function confirmDeleteMessage(item: MessageRow) {
@@ -1483,7 +1597,7 @@ export default function ExperienceDetailScreen() {
         {
           label: 'Quando',
           value: formatDateItalian(experience.activity_date),
-          detail: experience.activity_time ? String(experience.activity_time).slice(0, 5) : 'Ora da definire',
+          detail: experience.activity_time ? `ore ${String(experience.activity_time).slice(0, 5)}` : 'Ora da definire',
         },
         {
           label: eventLocation ? 'Dove' : 'Ritrovo',
@@ -1506,9 +1620,13 @@ export default function ExperienceDetailScreen() {
           label: 'Budget',
           value:
             experience.budget_amount !== null && experience.budget_amount !== undefined
-              ? `Max ${experience.budget_amount} €`
+              ? `${experience.budget_amount} €`
               : 'Non indicato',
-          detail: 'indicativo',
+          // Con una cifra precisa si mostra solo la cifra (niente "Max" né "indicativo").
+          detail:
+            experience.budget_amount !== null && experience.budget_amount !== undefined
+              ? ''
+              : 'indicativo',
         },
       ]
     : [];
@@ -1640,8 +1758,8 @@ export default function ExperienceDetailScreen() {
                   <Image source={bajujuLogo} style={styles.heroImage} resizeMode="cover" />
                 )}
                 <LinearGradient
-                  colors={['rgba(75,12,45,0)', 'rgba(75,12,45,0.78)']}
-                  locations={[0.35, 1]}
+                  colors={['rgba(20,4,12,0.1)', 'rgba(20,4,12,0.35)', 'rgba(20,4,12,0.95)']}
+                  locations={[0, 0.45, 1]}
                   style={StyleSheet.absoluteFill}
                   pointerEvents="none"
                 />
@@ -1687,8 +1805,14 @@ export default function ExperienceDetailScreen() {
                       </Text>
                     </View>
                   ) : null}
+                  {posterDateFromIso(experience.activity_date) ? (
+                    <View style={styles.heroDate}>
+                      <Text style={styles.heroDateDay}>{posterDateFromIso(experience.activity_date)?.day}</Text>
+                      <Text style={styles.heroDateMonth}>{posterDateFromIso(experience.activity_date)?.month}</Text>
+                    </View>
+                  ) : null}
                   <Text style={styles.category}>
-                    {getExperienceCategoryIcon(experience.category)} {normalizeExperienceCategory(experience.category)}
+                    {getExperienceCategoryIcon(experience.category)} {normalizeExperienceCategory(experience.category).toUpperCase()}{experience.activity_time ? `  ·  ORE ${String(experience.activity_time).slice(0, 5)}` : ''}
                   </Text>
                   <Text style={styles.title} numberOfLines={3}>
                     {experience.title || 'Esperienza senza titolo'}
@@ -1954,7 +2078,7 @@ export default function ExperienceDetailScreen() {
                     </Text>
                   ) : (
                     <View>
-                      {messages.length === 0 ? (
+                      {!premiumChatBeforeOpen && messages.length === 0 ? (
                         <Text style={styles.emptySmallText}>Ancora nessun messaggio.</Text>
                       ) : (
                         <View style={styles.chatBox}>
@@ -2053,6 +2177,12 @@ export default function ExperienceDetailScreen() {
                               </React.Fragment>
                             );
                           })}
+                          {premiumChatBeforeOpen ? (
+                            <View style={styles.premiumChatLockedBox}>
+                              <Ionicons name="lock-closed" size={20} color={BAJUJU_COLORS.brightPink} />
+                              <Text style={styles.premiumChatLockedText}>{PREMIUM_CHAT_LOCKED_TEXT}</Text>
+                            </View>
+                          ) : null}
                         </ScrollView>
                         {!chatAtBottom ? (
                           <Pressable
@@ -2070,14 +2200,71 @@ export default function ExperienceDetailScreen() {
                         </View>
                       )}
 
+                      {pinnedMessage ? (() => {
+                        const pinnedUserId = String(pinnedMessage.user_id || pinnedMessage.sender_id || '');
+                        const pinnedName = currentUserId && pinnedUserId === currentUserId
+                          ? 'Tu'
+                          : authorName(profiles[pinnedUserId] || authorProfiles[pinnedUserId]);
+                        const pinnedText = chatVoiceCaption(
+                          chatPhotoCaption(messageText(pinnedMessage), pinnedMessage.image_url),
+                          pinnedMessage.audio_url
+                        );
+                        return (
+                          <Pressable
+                            style={styles.pinnedBox}
+                            onPress={() => setPinnedExpanded((value) => !value)}
+                            accessibilityLabel="Messaggio fissato"
+                          >
+                            <View style={styles.pinnedHeader}>
+                              <Text style={styles.pinnedLabel}>📌 Messaggio fissato · {pinnedName}</Text>
+                              {canPinMessage(pinnedMessage) ? (
+                                <Pressable onPress={confirmUnpinMessage} hitSlop={8} accessibilityLabel="Togli messaggio fissato">
+                                  <Text style={styles.pinnedRemove}>Togli</Text>
+                                </Pressable>
+                              ) : null}
+                            </View>
+                            {pinnedMessage.image_url ? <BajujuChatPhoto uri={String(pinnedMessage.image_url)} /> : null}
+                            {pinnedMessage.audio_url ? (
+                              <BajujuChatVoiceMessage
+                                uri={String(pinnedMessage.audio_url)}
+                                durationMs={pinnedMessage.audio_duration_ms}
+                                mine={false}
+                              />
+                            ) : null}
+                            {pinnedText ? (
+                              <BajujuLinkText
+                                style={styles.pinnedText}
+                                text={pinnedText}
+                                linksEnabled={adminIds.has(pinnedUserId)}
+                                numberOfLines={pinnedExpanded ? undefined : 4}
+                              />
+                            ) : null}
+                          </Pressable>
+                        );
+                      })() : null}
+
                       {writesAsBajuju ? (
                         <Text style={styles.emptySmallText}>{ADMIN_AS_BAJUJU_HINT}</Text>
                       ) : null}
+
 
                       <BajujuReactionPicker
                         visible={Boolean(reactingTo)}
                         selected={reactingTo ? reactions.myReactionFor(reactingTo) : null}
                         onClose={() => setReactingTo(null)}
+                        extraAction={(() => {
+                          const target = reactingTo ? messages.find((m) => String(m.id || '') === reactingTo) : undefined;
+                          if (!target || !canPinMessage(target)) return null;
+                          const alreadyPinned = Boolean(pinnedMessage && String(pinnedMessage.id) === reactingTo);
+                          return {
+                            label: alreadyPinned ? 'Togli messaggio fissato' : '📌 Fissa in chat',
+                            onPress: () => {
+                              const id = reactingTo;
+                              setReactingTo(null);
+                              void setChatPinnedMessage(alreadyPinned ? null : id);
+                            },
+                          };
+                        })()}
                         onSelect={(emoji) => {
                           const target = reactingTo;
                           setReactingTo(null);
@@ -2089,6 +2276,7 @@ export default function ExperienceDetailScreen() {
                         } : undefined}
                       />
 
+                      {!premiumChatLocked ? (
                       <View style={styles.chatInputRow}>
                         {currentUserId ? (
                           <BajujuChatPhotoButton
@@ -2141,6 +2329,7 @@ export default function ExperienceDetailScreen() {
                           )}
                         </Pressable>
                       </View>
+                      ) : null}
                     </View>
                   )
                 ) : (
@@ -2432,7 +2621,7 @@ const F = BAJUJU_FONTS;
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: C.background,
+    backgroundColor: "#FFFFFF",
   },
   container: {
     paddingBottom: 24,
@@ -2467,10 +2656,8 @@ const styles = StyleSheet.create({
   },
 
   hero: {
-    height: 270,
-    backgroundColor: C.softPink,
-    borderBottomLeftRadius: 28,
-    borderBottomRightRadius: 28,
+    height: 380,
+    backgroundColor: C.plum,
     overflow: 'hidden',
   },
   heroImage: {
@@ -2501,32 +2688,36 @@ const styles = StyleSheet.create({
   },
   heroText: {
     position: 'absolute',
-    left: 18,
-    right: 18,
-    bottom: 18,
-    gap: 8,
+    left: 20,
+    right: 20,
+    bottom: 44,
+    gap: 4,
   },
+  heroDate: { width: 58, paddingVertical: 6, marginBottom: 8, borderRadius: 18, backgroundColor: '#FFFFFF', alignItems: 'center' },
+  heroDateDay: { color: '#4B0C2D', fontFamily: 'FredokaBold', fontSize: 26, lineHeight: 28 },
+  heroDateMonth: { color: '#E43F98', fontFamily: 'FredokaBold', fontSize: 12, letterSpacing: 1 },
   category: {
     alignSelf: 'flex-start',
-    overflow: 'hidden',
-    backgroundColor: C.white,
-    borderRadius: 999,
-    color: C.pink,
-    fontFamily: F.semiBold,
+    color: '#FFB3D9',
+    fontFamily: F.bold,
     fontSize: 12,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
+    letterSpacing: 1.2,
   },
   title: {
     fontFamily: F.bold,
-    fontSize: 26,
-    lineHeight: 30,
+    fontSize: 30,
+    lineHeight: 33,
+    letterSpacing: -0.6,
     color: C.white,
   },
 
   content: {
+    marginTop: -28,
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    backgroundColor: '#FFFFFF',
     paddingHorizontal: 16,
-    paddingTop: 16,
+    paddingTop: 18,
     gap: 14,
   },
   locationCard: {
@@ -2571,19 +2762,20 @@ const styles = StyleSheet.create({
   infoGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 8,
+    rowGap: 14,
+    padding: 16,
+    borderRadius: 24,
+    backgroundColor: '#4B0C2D',
   },
   calendarButton: {
-    marginTop: 8,
+    marginTop: 0,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    backgroundColor: C.white,
-    borderWidth: 1,
-    borderColor: C.line,
-    borderRadius: 18,
-    paddingVertical: 11,
+    backgroundColor: '#F7EEF3',
+    borderRadius: 999,
+    paddingVertical: 13,
   },
   directionsButton: {
     marginTop: 4,
@@ -2606,44 +2798,38 @@ const styles = StyleSheet.create({
     fontSize: 14,
   },
   infoTile: {
-    flexBasis: '48%',
-    flexGrow: 1,
+    flexBasis: '50%',
     minWidth: 0,
-    backgroundColor: C.white,
-    borderWidth: 1,
-    borderColor: C.line,
-    borderRadius: 18,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
+    paddingRight: 8,
   },
   infoLabel: {
-    fontFamily: F.semiBold,
+    fontFamily: F.bold,
     fontSize: 11,
-    letterSpacing: 0.6,
+    letterSpacing: 1.2,
     textTransform: 'uppercase',
-    color: C.pink,
+    color: '#FF9FD0',
   },
   infoValue: {
     marginTop: 2,
-    fontFamily: F.semiBold,
-    fontSize: 15,
-    color: C.plum,
+    fontFamily: F.bold,
+    fontSize: 17,
+    color: '#FFFFFF',
   },
   infoValueFree: {
-    color: '#1F7A52',
+    color: '#7CF0B4',
   },
   infoValueRequest: {
-    color: '#8A5B00',
+    color: '#FFD36B',
   },
   infoSubValue: {
     fontFamily: F.regular,
     fontSize: 13,
-    color: C.plum,
+    color: 'rgba(255,255,255,0.9)',
   },
   infoDetail: {
     fontFamily: F.regular,
     fontSize: 12,
-    color: C.muted,
+    color: 'rgba(255,255,255,0.7)',
   },
   description: {
     fontFamily: F.regular,
@@ -2660,12 +2846,10 @@ const styles = StyleSheet.create({
 
   peopleRow: {
     gap: 10,
-    backgroundColor: C.white,
-    borderWidth: 1,
-    borderColor: C.line,
-    borderRadius: 20,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
+    backgroundColor: '#F7EEF3',
+    borderRadius: 24,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
   },
   avatarStack: {
     flexDirection: 'row',
@@ -2834,15 +3018,67 @@ const styles = StyleSheet.create({
     padding: 14,
     textAlign: 'center',
   },
-  chatBox: {
+  premiumChatLockedBox: {
+    alignItems: 'center',
+    alignSelf: 'center',
+    backgroundColor: C.white,
+    borderColor: C.line,
     borderRadius: 20,
     borderWidth: 1,
-    borderColor: C.palePink,
-    backgroundColor: '#FFF9FC',
+    gap: 8,
+    marginTop: 4,
+    maxWidth: '92%',
+    paddingHorizontal: 18,
+    paddingVertical: 16,
+  },
+  premiumChatLockedText: {
+    color: C.plum,
+    fontFamily: F.regular,
+    fontSize: 15,
+    lineHeight: 22,
+    textAlign: 'center',
+  },
+  chatBox: {
+    borderRadius: 24,
+    borderWidth: 0,
+    backgroundColor: '#F7EEF3',
     overflow: 'hidden',
   },
   chatViewport: {
     maxHeight: 360,
+  },
+  pinnedBox: {
+    marginTop: 8,
+    padding: 12,
+    gap: 6,
+    borderRadius: 18,
+    borderWidth: 2,
+    borderColor: C.brightPink,
+    backgroundColor: '#FFF0F7',
+  },
+  pinnedHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  pinnedLabel: {
+    flex: 1,
+    color: C.brightPink,
+    fontSize: 12,
+    fontFamily: F.bold,
+  },
+  pinnedRemove: {
+    color: C.muted,
+    fontSize: 12,
+    fontFamily: F.semiBold,
+    textDecorationLine: 'underline',
+  },
+  pinnedText: {
+    color: C.plum,
+    fontSize: 14,
+    lineHeight: 20,
+    fontFamily: F.semiBold,
   },
   messagesList: {
     gap: 8,
@@ -2869,8 +3105,8 @@ const styles = StyleSheet.create({
     backgroundColor: C.white,
     borderRadius: 18,
     borderBottomLeftRadius: 6,
-    borderWidth: 1,
-    borderColor: C.palePink,
+    borderWidth: 0,
+    borderColor: 'transparent',
     maxWidth: '85%',
     paddingHorizontal: 12,
     paddingVertical: 8,
@@ -3062,12 +3298,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 10,
     borderRadius: 999,
-    backgroundColor: C.success,
+    backgroundColor: '#4B0C2D',
   },
   statusPillText: {
     fontFamily: F.semiBold,
     fontSize: 13,
-    color: C.plum,
+    color: '#FFFFFF',
   },
   primaryButton: {
     flex: 1,

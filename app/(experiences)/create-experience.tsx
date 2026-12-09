@@ -47,6 +47,9 @@ import { trackBajujuEvent } from '../../src/utils/bajujuAnalytics';
 import { sendBajujuPushNotification } from '../../src/utils/bajujuNotifications';
 import { KeyboardAwareScrollView } from '../../src/components/KeyboardAwareScrollView';
 
+// Nessun locale Bajuju ancora attivo: scelta del locale nascosta (logica conservata).
+const SHOW_BAJUJU_LOCATION_PICKER = false;
+
 function categoryToDatabaseValue(value: string) {
   switch (value) {
     case 'Cena': return 'cena';
@@ -595,7 +598,7 @@ export default function CreateExperienceScreen() {
           ) : (
             <>
               <View style={styles.coverIconCircle}>
-                <Ionicons name="image-outline" size={28} color={BAJUJU_COLORS.pink} />
+                <Ionicons name="image-outline" size={28} color="#FFFFFF" />
               </View>
               <Text style={styles.coverTitle}>Aggiungi una foto</Text>
               <Text style={styles.coverHint}>Obbligatoria · formato panoramico 16:9</Text>
@@ -672,7 +675,7 @@ export default function CreateExperienceScreen() {
             placeholderTextColor={BAJUJU_COLORS.muted}
             style={[styles.input, styles.textArea, styles.inputLast]}
             multiline
-            maxLength={500}
+            maxLength={3000}
           />
         </View>
 
@@ -698,7 +701,7 @@ export default function CreateExperienceScreen() {
             </>
           ) : (
             <>
-              {locationOptions.length > 0 ? (
+              {SHOW_BAJUJU_LOCATION_PICKER && locationOptions.length > 0 ? (
                 <>
                   <Text style={styles.label}>Si svolge in un locale Bajuju? (facoltativo)</Text>
                   <TextInput
@@ -723,8 +726,10 @@ export default function CreateExperienceScreen() {
                 </>
               ) : null}
 
-              <Text style={styles.label}>Indirizzo</Text>
+              <Text style={styles.label}>Luogo (digita indirizzo di ritrovo o nome del luogo)</Text>
               <AddressAutocompleteField
+                label=""
+                placeholder="Es. Bar Centrale o Via Roma 12, Bergamo"
                 value={meetingPlace}
                 resolvedAddress={resolvedAddress}
                 onValueChange={setMeetingPlace}
@@ -1053,7 +1058,7 @@ const styles = StyleSheet.create({
   adminButtons: { flex: 1, gap: 8 },
   adminButton: { flex: 0, alignSelf: 'stretch' },
   premiumButton: { backgroundColor: PROMO_GOLD },
-  safeArea: { flex: 1, backgroundColor: BAJUJU_COLORS.background },
+  safeArea: { flex: 1, backgroundColor: '#FFFFFF' },
   container: { paddingHorizontal: 16, paddingTop: 18, paddingBottom: 32, gap: 16 },
   topBar: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   backButton: {
@@ -1066,24 +1071,23 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
     borderColor: BAJUJU_COLORS.line,
   },
-  title: { flex: 1, color: BAJUJU_COLORS.plum, fontFamily: BAJUJU_FONTS.bold, fontSize: 28 },
+  title: { flex: 1, color: BAJUJU_COLORS.plum, fontFamily: BAJUJU_FONTS.bold, fontSize: 30, letterSpacing: -0.8 },
   coverBox: {
     width: '100%',
     aspectRatio: 16 / 9,
-    borderRadius: 22,
-    borderWidth: 2,
-    borderStyle: 'dashed',
-    borderColor: '#EFA3C8',
-    backgroundColor: '#fff',
+    borderRadius: 26,
+    borderWidth: 0,
+    borderColor: 'transparent',
+    backgroundColor: BAJUJU_COLORS.plum,
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'hidden',
   },
   coverBoxFilled: { borderWidth: 0 },
   coverPreview: { ...StyleSheet.absoluteFillObject, width: '100%', height: '100%' },
-  coverIconCircle: { width: 56, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center', backgroundColor: BAJUJU_COLORS.softPink },
-  coverTitle: { marginTop: 8, color: BAJUJU_COLORS.plum, fontFamily: BAJUJU_FONTS.bold, fontSize: 17 },
-  coverHint: { marginTop: 2, color: BAJUJU_COLORS.muted, fontFamily: BAJUJU_FONTS.medium, fontSize: 13 },
+  coverIconCircle: { width: 64, height: 64, borderRadius: 32, alignItems: 'center', justifyContent: 'center', backgroundColor: BAJUJU_COLORS.pink },
+  coverTitle: { marginTop: 10, color: '#FFFFFF', fontFamily: BAJUJU_FONTS.bold, fontSize: 20 },
+  coverHint: { marginTop: 2, color: 'rgba(255,255,255,0.75)', fontFamily: BAJUJU_FONTS.medium, fontSize: 13 },
   coverChangePill: {
     position: 'absolute',
     right: 10,
@@ -1097,18 +1101,18 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(75, 12, 45, 0.82)',
   },
   coverChangeText: { color: '#fff', fontFamily: BAJUJU_FONTS.semiBold, fontSize: 13 },
-  card: { padding: 16, borderRadius: 22, borderWidth: 1, borderColor: BAJUJU_COLORS.line, backgroundColor: '#fff' },
+  card: { padding: 18, borderRadius: 26, borderWidth: 0, backgroundColor: '#F7EEF3' },
   cardTitle: { marginBottom: 10, color: BAJUJU_COLORS.plum, fontFamily: BAJUJU_FONTS.bold, fontSize: 19 },
   label: { marginBottom: 6, color: BAJUJU_COLORS.muted, fontFamily: BAJUJU_FONTS.semiBold, fontSize: 14 },
   input: {
     minHeight: 50,
     marginBottom: 12,
     paddingHorizontal: 14,
-    borderRadius: 14,
-    borderWidth: 1.5,
-    borderColor: BAJUJU_COLORS.line,
+    borderRadius: 16,
+    borderWidth: 0,
+    borderColor: 'transparent',
     color: BAJUJU_COLORS.plum,
-    backgroundColor: BAJUJU_COLORS.background,
+    backgroundColor: '#FFFFFF',
     fontFamily: BAJUJU_FONTS.medium,
     fontSize: 16,
   },
@@ -1117,9 +1121,9 @@ const styles = StyleSheet.create({
   helper: { marginTop: 2, marginBottom: 12, color: BAJUJU_COLORS.muted, fontFamily: BAJUJU_FONTS.regular, fontSize: 12, lineHeight: 17 },
   helperLast: { color: BAJUJU_COLORS.muted, fontFamily: BAJUJU_FONTS.regular, fontSize: 12, lineHeight: 17 },
   categoryGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 14 },
-  categoryChip: { minHeight: 36, paddingHorizontal: 12, paddingVertical: 7, borderRadius: 18, borderWidth: 1.5, borderColor: BAJUJU_COLORS.line, backgroundColor: '#fff', justifyContent: 'center' },
-  categoryChipSelected: { borderColor: BAJUJU_COLORS.pink, backgroundColor: BAJUJU_COLORS.pink },
-  categoryChipText: { color: BAJUJU_COLORS.muted, fontFamily: BAJUJU_FONTS.medium, fontSize: 14 },
+  categoryChip: { minHeight: 40, paddingHorizontal: 14, paddingVertical: 8, borderRadius: 20, borderWidth: 0, borderColor: 'transparent', backgroundColor: '#FFFFFF', justifyContent: 'center' },
+  categoryChipSelected: { borderColor: BAJUJU_COLORS.plum, backgroundColor: BAJUJU_COLORS.plum },
+  categoryChipText: { color: BAJUJU_COLORS.plum, fontFamily: BAJUJU_FONTS.medium, fontSize: 14 },
   categoryChipTextSelected: { color: '#fff', fontFamily: BAJUJU_FONTS.semiBold },
   dateTimeRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
   dateTimeColumn: { flex: 1, minWidth: 0 },

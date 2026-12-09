@@ -16,7 +16,7 @@ type BajujuBottomNavProps = {
   active: NavKey;
 };
 
-const MY_EVENTS_PETROL = '#168C9E';
+const MY_EVENTS_PETROL = '#FF5FAE';
 
 const ITEMS: {
   key: Exclude<NavKey, 'flash' | 'find' | 'profile'>;
@@ -92,11 +92,7 @@ export function BajujuBottomNav({ active }: BajujuBottomNavProps) {
     >
       {ITEMS.map((item) => {
         const selected = item.key === active;
-        const color = item.key === 'myEvents'
-            ? MY_EVENTS_PETROL
-            : selected
-              ? BAJUJU_COLORS.brightPink
-              : BAJUJU_COLORS.plum;
+        const color = selected ? '#FF5FAE' : 'rgba(255,255,255,0.72)';
 
         return (
           <Pressable
@@ -126,9 +122,9 @@ export function BajujuBottomNav({ active }: BajujuBottomNavProps) {
                   minimumFontScale={0.8}
                   style={[
                     styles.navLabel,
-                    item.key === 'myEvents' && styles.myEventsLabel,
+                    
                     selected && styles.navLabelActive,
-                    selected && item.key !== 'myEvents' && { color: BAJUJU_COLORS.brightPink },
+                    selected && { color: '#FF5FAE' },
                   ]}
                 >
                   {item.label}
@@ -160,10 +156,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 4,
     flexDirection: 'row',
     alignItems: 'center',
-    borderRadius: 30,
-    borderWidth: 1,
-    borderColor: BAJUJU_COLORS.line,
-    backgroundColor: BAJUJU_COLORS.white,
+    borderRadius: 40,
+    borderWidth: 0,
+    backgroundColor: '#2A0A1B',
     shadowColor: '#761046',
     shadowOpacity: 0.1,
     shadowRadius: 14,
@@ -183,18 +178,20 @@ const styles = StyleSheet.create({
     width: 60,
     height: 60,
     marginTop: -28,
-    borderRadius: 22,
+    borderRadius: 32,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#2FAE66',
-    shadowColor: '#2FAE66',
+    borderWidth: 5,
+    borderColor: '#FFFFFF',
+    backgroundColor: BAJUJU_COLORS.pink,
+    shadowColor: BAJUJU_COLORS.pink,
     shadowOpacity: 0.35,
     shadowRadius: 10,
     shadowOffset: { width: 0, height: 6 },
     elevation: 8,
   },
   navLabel: {
-    color: BAJUJU_COLORS.plum,
+    color: 'rgba(255,255,255,0.72)',
     fontFamily: BAJUJU_FONTS.medium,
     fontSize: 12,
     textAlign: 'center',

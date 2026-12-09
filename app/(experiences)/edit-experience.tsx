@@ -1,6 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import * as ImageManipulator from 'expo-image-manipulator';
-import * as ImagePicker from 'expo-image-picker';
 import { useBajujuPhotoPicker } from '../../src/components/useBajujuPhotoPicker';
 import React, { useCallback, useEffect, useState } from 'react';
 import {
@@ -276,12 +275,7 @@ export default function EditExperienceScreen() {
     if (saving || preparingPhoto) return;
     setPreparingPhoto(true);
     try {
-      const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
-      if (!permission.granted) {
-        Alert.alert('Foto evento', 'Autorizza l’accesso alle immagini per scegliere la copertina.');
-        return;
-      }
-      const picked = await pickPhoto({ aspect: [16, 9], quality: 0.9, fitWhole: true });
+      const picked = await pickPhoto({ aspect: [16, 9], quality: 0.9, fitWhole: true, withCategoryCovers: true });
       if (!picked) return;
       const prepared = await ImageManipulator.manipulateAsync(
         picked.uri, [{ resize: { width: 1280 } }],

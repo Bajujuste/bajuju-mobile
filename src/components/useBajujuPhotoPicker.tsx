@@ -1,5 +1,7 @@
+import { Asset } from 'expo-asset';
 import * as ImageManipulator from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker';
+import { CATEGORY_COVERS, type CategoryCover } from '../constants/categoryCovers';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -9,6 +11,7 @@ import {
   PanResponder,
   Pressable,
   SafeAreaView,
+  ScrollView,
   StyleSheet,
   Text,
   View,
@@ -17,7 +20,9 @@ import {
 
 type PhotoResult = { uri: string; width: number; height: number };
 /** fitWhole: si può ridurre fino a vedere tutta la foto, e si parte da lì. */
-type PhotoOptions = { aspect?: [number, number]; quality?: number; fitWhole?: boolean };
+/** withCategoryCovers: prima chiede se usare una delle 18 copertine Bajuju o una foto della galleria. */
+type PhotoOptions = { aspect?: [number, number]; quality?: number; fitWhole?: boolean; withCategoryCovers?: boolean };
+type CoverChoice = { kind: 'gallery' } | { kind: 'cover'; cover: CategoryCover } | null;
 type PendingPhoto = PhotoResult & { aspect?: [number, number]; fitWhole?: boolean };
 type Position = { x: number; y: number };
 
@@ -208,12 +213,64 @@ function PhotoReview({
   );
 }
 
+function CoverChooser({
+  visible,
+  onChoose,
+}: {
+  visible: boolean;
+  onChoose: (choice: CoverChoice) => void;
+}) {
+  const { width } = useWindowDimensions();
+  const tileWidth = (Math.min(width, 520) - 40 - 12) / 2;
+  return (
+    <Modal visible={visible} animationType="slide" onRequestClose={() => onChoose(null)}>
+      <SafeAreaView style={styles.page}>
+        <View style={styles.header}>
+          <Text style={styles.title}>Scegli la copertina</Text>
+          <Pressable
+            onPress={() => onChoose(null)}
+            accessibilityRole="button"
+            accessibilityLabel="Annulla scelta copertina"
+            style={styles.cancel}
+          >
+            <Text style={styles.cancelText}>Annulla</Text>
+          </Pressable>
+        </View>
+        <Pressable
+          onPress={() => onChoose({ kind: 'gallery' })}
+          accessibilityRole="button"
+          accessibilityLabel="Carica una foto dalla tua galleria"
+          style={styles.galleryButton}
+        >
+          <Text style={styles.confirmText}>Carica una foto dalla galleria</Text>
+        </Pressable>
+        <Text style={styles.coversLabel}>Oppure scegli un’immagine Bajuju</Text>
+        <ScrollView contentContainerStyle={styles.coversGrid} showsVerticalScrollIndicator={false}>
+          {CATEGORY_COVERS.map(cover => (
+            <Pressable
+              key={cover.category}
+              onPress={() => onChoose({ kind: 'cover', cover })}
+              accessibilityRole="button"
+              accessibilityLabel={`Copertina ${cover.category}`}
+              style={[styles.coverTile, { width: tileWidth }]}
+            >
+              <Image source={cover.source} style={[styles.coverImage, { width: tileWidth, height: tileWidth * 0.72 }]} resizeMode="cover" />
+            </Pressable>
+          ))}
+        </ScrollView>
+      </SafeAreaView>
+    </Modal>
+  );
+}
+
 /**
  * Selezione + ritaglio comune per profilo, gruppi ed esperienze.
  * La promessa risolve solo quando si preme CONFERMA FOTO (o Annulla).
  */
 export function useBajujuPhotoPicker() {
   const [pending, setPending] = useState<PendingPhoto | null>(null);
+  const [choosing, setChoosing] = useState(false);
+  const chooseResolver = useRef<((choice: CoverChoice) => void) | null>(null);
   const resolver = useRef<((photo: PhotoResult | null) => void) | null>(null);
 
   const cancel = useCallback(() => {
@@ -239,7 +296,34 @@ export function useBajujuPhotoPicker() {
   }, []);
 
   const pickPhoto = useCallback(async (options: PhotoOptions = {}): Promise<PhotoResult | null> => {
-    if (resolver.current) return null;
+    if (resolver.current || chooseResolver.current) return null;
+
+    if (options.withCategoryCovers) {
+      const choice = await new Promise<CoverChoice>(resolve => {
+        chooseResolver.current = resolve;
+        setChoosing(true);
+      });
+      if (!choice) return null;
+      if (choice.kind === 'cover') {
+        const coverAsset = Asset.fromModule(choice.cover.source);
+        await coverAsset.downloadAsync();
+        const coverUri = coverAsset.localUri || coverAsset.uri;
+        const preparedCover = await ImageManipulator.manipulateAsync(coverUri, [], {
+          compress: 0.9,
+          format: ImageManipulator.SaveFormat.JPEG,
+        });
+        return await new Promise<PhotoResult | null>(resolve => {
+          resolver.current = resolve;
+          setPending({ ...preparedCover, aspect: options.aspect, fitWhole: options.fitWhole });
+        });
+      }
+      const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (!permission.granted) {
+        Alert.alert('Foto', 'Autorizza l’accesso alle immagini per scegliere una foto dalla galleria.');
+        return null;
+      }
+    }
+
     const selection = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: ['images'],
       allowsEditing: false,
@@ -259,7 +343,20 @@ export function useBajujuPhotoPicker() {
     });
   }, []);
 
-  const photoPickerModal = <PhotoReview pending={pending} onCancel={cancel} onConfirm={confirm} />;
+  const choose = useCallback((choice: CoverChoice) => {
+    const resolve = chooseResolver.current;
+    chooseResolver.current = null;
+    setChoosing(false);
+    // Lascia chiudere la finestra prima di aprire galleria o ritaglio.
+    setTimeout(() => resolve?.(choice), 350);
+  }, []);
+
+  const photoPickerModal = (
+    <>
+      <CoverChooser visible={choosing} onChoose={choose} />
+      <PhotoReview pending={pending} onCancel={cancel} onConfirm={confirm} />
+    </>
+  );
   return { pickPhoto, photoPickerModal };
 }
 
@@ -280,5 +377,10 @@ const styles = StyleSheet.create({
   confirm: { backgroundColor: PINK, minHeight: 60, borderRadius: 16, alignItems: 'center', justifyContent: 'center', elevation: 3 },
   confirmText: { color: '#fff', fontFamily: 'FredokaBold', fontSize: 18 },
   disabled: { opacity: 0.65 },
+  galleryButton: { marginTop: 18, backgroundColor: PINK, minHeight: 56, borderRadius: 16, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 },
+  coversLabel: { marginTop: 18, marginBottom: 10, color: '#4B0C2D', fontFamily: 'FredokaBold', fontSize: 17 },
+  coversGrid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 12, paddingBottom: 30 },
+  coverTile: { borderRadius: 14, overflow: 'hidden', backgroundColor: '#fce5f1' },
+  coverImage: { borderRadius: 14 },
   footerNote: { color: '#765b68', textAlign: 'center', marginTop: 10, fontFamily: 'FredokaRegular', fontSize: 12 },
 });

@@ -249,6 +249,12 @@
       "is_location_organizer",
       "location_profile_text"
     ],
+    "activity_pinned_messages": [
+      "activity_id",
+      "message_id",
+      "pinned_by",
+      "pinned_at"
+    ],
     "activity_messages": [
       "id",
       "activity_id",
@@ -496,6 +502,7 @@
     "bajuju_admin_send_as_bajuju",
     "bajuju_current_user_access_status",
     "bajuju_delete_my_message",
+    "bajuju_set_pinned_message",
     "bajuju_get_or_create_support_thread",
     "bajuju_get_users_blocked_by_me",
     "bajuju_legal_status",

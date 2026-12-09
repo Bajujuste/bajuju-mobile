@@ -49,11 +49,14 @@ export function BajujuReactionPicker({
   selected,
   onSelect,
   onClose,
+  extraAction,
 }: {
   visible: boolean;
   selected?: string | null;
   onSelect: (emoji: string) => void;
   onClose: () => void;
+  /** Azione in più sotto le emoji (es. "Fissa in chat"). */
+  extraAction?: { label: string; onPress: () => void } | null;
 }) {
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
@@ -76,6 +79,11 @@ export function BajujuReactionPicker({
           {selected ? (
             <Pressable onPress={() => onSelect(selected)} hitSlop={6} style={styles.removeButton}>
               <Text style={styles.removeText}>Togli la mia reazione</Text>
+            </Pressable>
+          ) : null}
+          {extraAction ? (
+            <Pressable onPress={extraAction.onPress} hitSlop={6} style={styles.extraButton} accessibilityRole="button">
+              <Text style={styles.extraText}>{extraAction.label}</Text>
             </Pressable>
           ) : null}
           <Pressable onPress={onClose} hitSlop={6} style={styles.closeButton}>
@@ -114,6 +122,14 @@ const styles = StyleSheet.create({
   emojiText: { fontSize: 28 },
   removeButton: { marginTop: 14 },
   removeText: { color: PINK, fontSize: 13, fontFamily: BAJUJU_FONTS.bold, textDecorationLine: 'underline' },
+  extraButton: {
+    marginTop: 14,
+    paddingVertical: 10,
+    paddingHorizontal: 18,
+    borderRadius: 999,
+    backgroundColor: PINK,
+  },
+  extraText: { color: '#fff', fontSize: 14, fontFamily: BAJUJU_FONTS.bold },
   closeButton: { marginTop: 12 },
   closeText: { color: BAJUJU_COLORS.muted, fontSize: 13, fontFamily: BAJUJU_FONTS.semiBold },
 });

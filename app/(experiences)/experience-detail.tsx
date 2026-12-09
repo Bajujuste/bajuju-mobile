@@ -329,6 +329,9 @@ export default function ExperienceDetailScreen() {
   const [participants, setParticipants] = useState<ParticipantRow[]>([]);
   const [profiles, setProfiles] = useState<Record<string, ProfileRow>>({});
   const [messages, setMessages] = useState<MessageRow[]>([]);
+  // Messaggio fissato dall'organizzatore (o da un admin): resta sempre visibile sotto la chat.
+  const [pinnedMessage, setPinnedMessage] = useState<MessageRow | null>(null);
+  const [pinnedExpanded, setPinnedExpanded] = useState(false);
   // Profili di chi ha scritto in chat ma non è più tra i partecipanti (es. ha lasciato l'evento).
   const messageAuthorIds = useMemo(
     () => messages.map((item) => String(item.user_id || item.sender_id || '')).filter(Boolean),
@@ -494,7 +497,14 @@ export default function ExperienceDetailScreen() {
   const chatHidden = false;
   const visibleTab: 'chat' | 'gallery' = chatHidden ? 'gallery' : activeTab;
 
-  useChatLiveRefresh(experienceId && canUseChat && !chatHidden ? () => void loadMessages(experienceId) : null);
+  useChatLiveRefresh(
+    experienceId && canUseChat && !chatHidden
+      ? () => {
+          void loadMessages(experienceId);
+          void loadPinnedMessage(experienceId);
+        }
+      : null
+  );
 
   const [reactingTo, setReactingTo] = useState<string | null>(null);
   const reactions = useBajujuMessageReactions('activity', experienceId, currentUserId, canUseChat && !chatHidden);
@@ -592,6 +602,28 @@ export default function ExperienceDetailScreen() {
     if (messagesResult.error) return;
 
     setMessages(((messagesResult.data || []) as MessageRow[]).reverse());
+  }, []);
+
+  const loadPinnedMessage = useCallback(async (activityId: string) => {
+    const pinResult = await supabase
+      .from('activity_pinned_messages')
+      .select('message_id')
+      .eq('activity_id', activityId)
+      .maybeSingle();
+    if (pinResult.error) return;
+    const messageId = pinResult.data?.message_id ? String(pinResult.data.message_id) : '';
+    if (!messageId) {
+      setPinnedMessage(null);
+      return;
+    }
+    const messageResult = await supabase
+      .from('activity_messages')
+      .select('*')
+      .eq('id', messageId)
+      .maybeSingle();
+    if (messageResult.error) return;
+    const row = (messageResult.data || null) as MessageRow | null;
+    setPinnedMessage(row && !row.deleted_at ? row : null);
   }, []);
 
   const loadJoinApprovalState = useCallback(async (
@@ -756,17 +788,33 @@ export default function ExperienceDetailScreen() {
         },
         () => {
           void loadMessages(experienceId);
+          void loadPinnedMessage(experienceId);
+        }
+      )
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'activity_pinned_messages',
+          filter: `activity_id=eq.${experienceId}`,
+        },
+        () => {
+          void loadPinnedMessage(experienceId);
         }
       )
       .subscribe((status) => {
         // Dopo una riconnessione recupera i messaggi arrivati mentre il canale era giù.
-        if (status === 'SUBSCRIBED') void loadMessages(experienceId);
+        if (status === 'SUBSCRIBED') {
+          void loadMessages(experienceId);
+          void loadPinnedMessage(experienceId);
+        }
       });
 
     return () => {
       void supabase.removeChannel(channel);
     };
-  }, [experienceId, loadMessages]);
+  }, [experienceId, loadMessages, loadPinnedMessage]);
 
   function showJoinNotificationAsk(title: string, message: string, userId: string) {
     Alert.alert(title, message, [
@@ -1235,6 +1283,38 @@ export default function ExperienceDetailScreen() {
 
       Alert.alert('Errore segnalazione', message);
     }
+  }
+
+  function canPinMessage(item: MessageRow | undefined) {
+    if (!item || item.deleted_at || !item.id) return false;
+    if (chatJoinLeaveKind(messageText(item))) return false;
+    if (isCurrentUserAdmin) return true;
+    const senderId = String(item.user_id || item.sender_id || '');
+    return isOrganizer && Boolean(currentUserId) && senderId === String(currentUserId);
+  }
+
+  async function setChatPinnedMessage(messageId: string | null) {
+    if (!experienceId) return;
+    const previous = pinnedMessage;
+    if (!messageId) setPinnedMessage(null);
+    const { error } = await supabase.rpc('bajuju_set_pinned_message', {
+      p_activity_id: experienceId,
+      p_message_id: messageId,
+    });
+    if (error) {
+      setPinnedMessage(previous);
+      Alert.alert('Non riuscito', error.message || 'Non è stato possibile aggiornare il messaggio fissato.');
+      return;
+    }
+    setPinnedExpanded(false);
+    await loadPinnedMessage(experienceId);
+  }
+
+  function confirmUnpinMessage() {
+    Alert.alert('Togli messaggio fissato', 'Il messaggio resta in chat, ma non sarà più fissato in basso.', [
+      { text: 'Annulla', style: 'cancel' },
+      { text: 'Togli', style: 'destructive', onPress: () => void setChatPinnedMessage(null) },
+    ]);
   }
 
   function confirmDeleteMessage(item: MessageRow) {
@@ -2115,6 +2195,49 @@ export default function ExperienceDetailScreen() {
                         </View>
                       )}
 
+                      {pinnedMessage ? (() => {
+                        const pinnedUserId = String(pinnedMessage.user_id || pinnedMessage.sender_id || '');
+                        const pinnedName = currentUserId && pinnedUserId === currentUserId
+                          ? 'Tu'
+                          : authorName(profiles[pinnedUserId] || authorProfiles[pinnedUserId]);
+                        const pinnedText = chatVoiceCaption(
+                          chatPhotoCaption(messageText(pinnedMessage), pinnedMessage.image_url),
+                          pinnedMessage.audio_url
+                        );
+                        return (
+                          <Pressable
+                            style={styles.pinnedBox}
+                            onPress={() => setPinnedExpanded((value) => !value)}
+                            accessibilityLabel="Messaggio fissato"
+                          >
+                            <View style={styles.pinnedHeader}>
+                              <Text style={styles.pinnedLabel}>📌 Messaggio fissato · {pinnedName}</Text>
+                              {canPinMessage(pinnedMessage) ? (
+                                <Pressable onPress={confirmUnpinMessage} hitSlop={8} accessibilityLabel="Togli messaggio fissato">
+                                  <Text style={styles.pinnedRemove}>Togli</Text>
+                                </Pressable>
+                              ) : null}
+                            </View>
+                            {pinnedMessage.image_url ? <BajujuChatPhoto uri={String(pinnedMessage.image_url)} /> : null}
+                            {pinnedMessage.audio_url ? (
+                              <BajujuChatVoiceMessage
+                                uri={String(pinnedMessage.audio_url)}
+                                durationMs={pinnedMessage.audio_duration_ms}
+                                mine={false}
+                              />
+                            ) : null}
+                            {pinnedText ? (
+                              <BajujuLinkText
+                                style={styles.pinnedText}
+                                text={pinnedText}
+                                linksEnabled={adminIds.has(pinnedUserId)}
+                                numberOfLines={pinnedExpanded ? undefined : 4}
+                              />
+                            ) : null}
+                          </Pressable>
+                        );
+                      })() : null}
+
                       {writesAsBajuju ? (
                         <Text style={styles.emptySmallText}>{ADMIN_AS_BAJUJU_HINT}</Text>
                       ) : null}
@@ -2124,6 +2247,19 @@ export default function ExperienceDetailScreen() {
                         visible={Boolean(reactingTo)}
                         selected={reactingTo ? reactions.myReactionFor(reactingTo) : null}
                         onClose={() => setReactingTo(null)}
+                        extraAction={(() => {
+                          const target = reactingTo ? messages.find((m) => String(m.id || '') === reactingTo) : undefined;
+                          if (!target || !canPinMessage(target)) return null;
+                          const alreadyPinned = Boolean(pinnedMessage && String(pinnedMessage.id) === reactingTo);
+                          return {
+                            label: alreadyPinned ? 'Togli messaggio fissato' : '📌 Fissa in chat',
+                            onPress: () => {
+                              const id = reactingTo;
+                              setReactingTo(null);
+                              void setChatPinnedMessage(alreadyPinned ? null : id);
+                            },
+                          };
+                        })()}
                         onSelect={(emoji) => {
                           const target = reactingTo;
                           setReactingTo(null);
@@ -2901,6 +3037,39 @@ const styles = StyleSheet.create({
   },
   chatViewport: {
     maxHeight: 360,
+  },
+  pinnedBox: {
+    marginTop: 8,
+    padding: 12,
+    gap: 6,
+    borderRadius: 18,
+    borderWidth: 2,
+    borderColor: C.brightPink,
+    backgroundColor: '#FFF0F7',
+  },
+  pinnedHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  pinnedLabel: {
+    flex: 1,
+    color: C.brightPink,
+    fontSize: 12,
+    fontFamily: F.bold,
+  },
+  pinnedRemove: {
+    color: C.muted,
+    fontSize: 12,
+    fontFamily: F.semiBold,
+    textDecorationLine: 'underline',
+  },
+  pinnedText: {
+    color: C.plum,
+    fontSize: 14,
+    lineHeight: 20,
+    fontFamily: F.semiBold,
   },
   messagesList: {
     gap: 8,

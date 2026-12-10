@@ -54,6 +54,7 @@ import { BajujuCancelEventModal } from '../../src/components/experiences/BajujuC
 import { BajujuLeaveEventModal } from '../../src/components/experiences/BajujuLeaveEventModal';
 import { BajujuWalkTogetherCard } from '../../src/components/experiences/BajujuWalkTogetherCard';
 import { BajujuRemoveParticipantModal } from '../../src/components/experiences/BajujuRemoveParticipantModal';
+import { BajujuEventPolls } from '../../src/components/experiences/BajujuEventPolls';
 import { ADMIN_AS_BAJUJU_HINT, sendChatAsBajuju, sendVoiceAsBajuju } from '../../src/utils/sendChatAsBajuju';
 import { BajujuChatVoiceButton, BajujuChatVoiceMessage } from '../../src/components/chat/BajujuChatVoice';
 import { CHAT_VOICE_PLACEHOLDER, chatVoiceCaption } from '../../src/lib/bajujuChatVoice';
@@ -2093,6 +2094,13 @@ export default function ExperienceDetailScreen() {
                     </Text>
                   ) : (
                     <View>
+                      <BajujuEventPolls
+                        activityId={String(experienceId || '')}
+                        currentUserId={String(currentUserId || '')}
+                        canSeePolls={canUseChat}
+                        canCreate={canEditExperience}
+                        refreshKey={messages.length}
+                      />
                       {!premiumChatBeforeOpen && messages.length === 0 ? (
                         <Text style={styles.emptySmallText}>Ancora nessun messaggio.</Text>
                       ) : (

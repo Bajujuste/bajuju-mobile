@@ -58,6 +58,7 @@ import { ADMIN_AS_BAJUJU_HINT, sendChatAsBajuju, sendVoiceAsBajuju } from '../..
 import { BajujuChatVoiceButton, BajujuChatVoiceMessage } from '../../src/components/chat/BajujuChatVoice';
 import { CHAT_VOICE_PLACEHOLDER, chatVoiceCaption } from '../../src/lib/bajujuChatVoice';
 import { effectiveAdminAsync } from '../../src/lib/adminViewMode';
+import { savePendingEventLink } from '../../src/lib/pendingEventLink';
 import { meetingPlaceOneLine, splitMeetingPlace } from '../../src/utils/meetingPlace';
 
 const bajujuLogo = require('../../assets/brand/bajuju-logo.png');
@@ -355,6 +356,7 @@ export default function ExperienceDetailScreen() {
   const [requestsOpen, setRequestsOpen] = useState(false);
   const [reviewBusyUserId, setReviewBusyUserId] = useState('');
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [needsLogin, setNeedsLogin] = useState(false);
   const [activeTab, setActiveTab] = useState<'chat' | 'gallery'>('chat');
   const [descriptionExpanded, setDescriptionExpanded] = useState(false);
   const [participantsOpen, setParticipantsOpen] = useState(false);
@@ -679,6 +681,19 @@ export default function ExperienceDetailScreen() {
     const authResult = await supabase.auth.getUser();
     const userId = authResult.data.user?.id || null;
     setCurrentUserId(userId);
+    setNeedsLogin(false);
+
+    // Chi apre il link di un evento senza essere collegato non può leggerlo (RLS):
+    // invece di "non disponibile" gli chiediamo di accedere e poi lo riapriamo.
+    if (!userId) {
+      await savePendingEventLink(String(experienceId));
+      setExperience(null);
+      setNeedsLogin(true);
+      setErrorMessage('Per vedere questo evento accedi o iscriviti a Bajuju. È gratis!');
+      setLoading(false);
+      return;
+    }
+
     let userIsAdmin = false;
 
     if (userId) {
@@ -1720,6 +1735,16 @@ export default function ExperienceDetailScreen() {
               <Text style={styles.messageText}>
                 {loading ? 'Caricamento esperienza...' : errorMessage || 'Esperienza non trovata.'}
               </Text>
+              {!loading && needsLogin ? (
+                <View style={{ gap: 10 }}>
+                  <Pressable style={styles.loginButton} onPress={() => router.push('/login' as any)}>
+                    <Text style={styles.loginButtonText}>Accedi</Text>
+                  </Pressable>
+                  <Pressable style={[styles.loginButton, styles.registerButton]} onPress={() => router.push('/register' as any)}>
+                    <Text style={[styles.loginButtonText, styles.registerButtonText]}>Iscriviti gratis</Text>
+                  </Pressable>
+                </View>
+              ) : null}
             </View>
           ) : (
             <>
@@ -2637,6 +2662,25 @@ const styles = StyleSheet.create({
   stateBackText: {
     fontFamily: F.semiBold,
     fontSize: 14,
+    color: C.plum,
+  },
+  loginButton: {
+    paddingVertical: 14,
+    borderRadius: 14,
+    alignItems: 'center',
+    backgroundColor: C.plum,
+  },
+  loginButtonText: {
+    fontFamily: F.semiBold,
+    fontSize: 16,
+    color: C.white,
+  },
+  registerButton: {
+    backgroundColor: C.white,
+    borderWidth: 1,
+    borderColor: C.plum,
+  },
+  registerButtonText: {
     color: C.plum,
   },
   messageText: {

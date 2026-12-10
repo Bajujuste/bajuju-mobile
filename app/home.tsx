@@ -1,6 +1,7 @@
 import * as Location from 'expo-location';
 import React, { useEffect, useRef, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { consumePendingEventLink } from '../src/lib/pendingEventLink';
 import { Alert, AppState } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 
@@ -86,6 +87,13 @@ export default function HomeScreen() {
   // Chi non ha mai partecipato né organizzato: in Home vede l'invito al primo evento.
   const [isNewcomer, setIsNewcomer] = useState(false);
   const [nearbyExperiences, setNearbyExperiences] = useState<HomeNearbyExperience[]>([]);
+
+  // Evento aperto da un link prima di accedere: dopo login/iscrizione lo riapriamo.
+  useEffect(() => {
+    consumePendingEventLink().then((id) => {
+      if (id) router.push({ pathname: '/experience-detail' as any, params: { id } });
+    });
+  }, []);
 
   useEffect(() => {
     let active = true;

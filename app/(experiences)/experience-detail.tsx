@@ -2132,15 +2132,21 @@ export default function ExperienceDetailScreen() {
 
                             if (joinLeave) {
                               return (
-                                <View
+                                <Pressable
                                   key={item.id || `${userId}-${index}`}
-                                  style={[
+                                  // Tocco sulla nuvoletta "si è iscritto"/"si è disiscritto": apre il profilo della persona
+                                  // (anche se ha lasciato l'evento), da cui si può metterla in blacklist.
+                                  onPress={userId ? () => openParticipantProfile(userId) : undefined}
+                                  disabled={!userId}
+                                  accessibilityRole="button"
+                                  style={({ pressed }) => [
                                     styles.joinLeaveBubble,
                                     joinLeave === 'join' ? styles.joinBubble : styles.leaveBubble,
+                                    pressed && { opacity: 0.7 },
                                   ]}
                                 >
                                   <Text style={styles.joinLeaveText}>{chatJoinLeaveText(messageText(item))}</Text>
-                                </View>
+                                </Pressable>
                               );
                             }
 

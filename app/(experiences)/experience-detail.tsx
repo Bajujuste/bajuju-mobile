@@ -46,6 +46,7 @@ import { BajujuLinkText } from '../../src/components/chat/BajujuLinkText';
 import { BajujuChatPhoto, BajujuChatPhotoButton } from '../../src/components/chat/BajujuChatPhoto';
 import { useBajujuMessageReactions } from '../../src/hooks/useBajujuMessageReactions';
 import { BajujuReactionChips, BajujuReactionPicker } from '../../src/components/chat/BajujuMessageReactions';
+import { BajujuReportMessageModal } from '../../src/components/chat/BajujuReportMessageModal';
 import { BajujuPhotoViewer } from '../../src/components/chat/BajujuPhotoViewer';
 import { CHAT_PHOTO_PLACEHOLDER, chatPhotoCaption } from '../../src/lib/bajujuChatPhotos';
 import { loadPremiumFullFeatureEventIds, loadPromotedEventIds } from '../../src/lib/promotedEvents';
@@ -510,6 +511,7 @@ export default function ExperienceDetailScreen() {
   );
 
   const [reactingTo, setReactingTo] = useState<string | null>(null);
+  const [reportingMessage, setReportingMessage] = useState<MessageRow | null>(null);
   const reactions = useBajujuMessageReactions('activity', experienceId, currentUserId, canUseChat && !chatHidden);
   // "Segnala messaggio" sta nel menù che si apre tenendo premuto, solo sui messaggi degli altri.
   const reportTarget = reactingTo
@@ -1245,7 +1247,7 @@ export default function ExperienceDetailScreen() {
     }
   }
 
-  async function reportMessage(item: MessageRow) {
+  async function reportMessage(item: MessageRow, reason: string) {
     if (!experienceId || !currentUserId) {
       Alert.alert('Segnalazione', 'Devi essere collegato per segnalare un messaggio.');
       return;
@@ -1274,7 +1276,7 @@ export default function ExperienceDetailScreen() {
         user_id: reportedUserId,
         sender_id: reportedUserId,
         reported_user_id: reportedUserId,
-        reason: 'Messaggio chat segnalato dall’utente',
+        reason: `Messaggio chat segnalato: ${reason}`,
         message: messageText(item),
         content: messageText(item),
         body: messageText(item),
@@ -1301,14 +1303,8 @@ export default function ExperienceDetailScreen() {
   }
 
   function confirmReportMessage(item: MessageRow) {
-    Alert.alert(
-      'Segnalare questo messaggio?',
-      'La segnalazione arriva a Bajuju, che controllerà il messaggio. Non è un “mi piace”: per reagire usa le emoji.',
-      [
-        { text: 'Annulla', style: 'cancel' },
-        { text: 'Segnala', style: 'destructive', onPress: () => { void reportMessage(item); } },
-      ],
-    );
+    // Aspetta che il menù del tieni premuto si chiuda: su iOS due finestre insieme non si aprono.
+    setTimeout(() => setReportingMessage(item), 400);
   }
 
   function canPinMessage(item: MessageRow | undefined) {
@@ -2321,6 +2317,18 @@ export default function ExperienceDetailScreen() {
                           setReactingTo(null);
                           confirmReportMessage(reportTarget);
                         } : undefined}
+                      />
+
+                      <BajujuReportMessageModal
+                        visible={Boolean(reportingMessage)}
+                        messagePreview={reportingMessage ? messageText(reportingMessage) : undefined}
+                        onClose={() => setReportingMessage(null)}
+                        onConfirm={async (reason) => {
+                          const target = reportingMessage;
+                          if (!target) return;
+                          await reportMessage(target, reason);
+                          setReportingMessage(null);
+                        }}
                       />
 
                       {!premiumChatLocked ? (

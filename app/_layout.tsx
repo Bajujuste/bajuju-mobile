@@ -16,7 +16,7 @@ import { SuspendedAccountGate } from '../src/components/app/SuspendedAccountGate
 import { useKeyboardModeReady } from '../src/lib/keyboardMode';
 import { supabase } from '../src/lib/supabase';
 import { useAppAnnouncement } from '../src/utils/appAnnouncement';
-import { useAppUpdatePrompt } from '../src/utils/appUpdatePrompt';
+import { openStore, useAppUpdatePrompt } from '../src/utils/appUpdatePrompt';
 import { noteNotificationOpened, useOtaAutoUpdate } from '../src/utils/otaAutoUpdate';
 import { hasCompleteRequiredProfile } from '../src/utils/profileCompletion';
 
@@ -36,6 +36,9 @@ function openPushNotification(data: Record<string, unknown>) {
   }
 
   switch (screen) {
+    case 'app-store':
+      void openStore();
+      break;
     case 'group-detail':
       router.push(groupId ? ({ pathname: '/group-detail', params: { id: groupId, section: section || 'requests' } } as any) : '/groups');
       break;

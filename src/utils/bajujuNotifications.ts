@@ -2,6 +2,7 @@ import { Platform } from 'react-native';
 import * as Device from 'expo-device';
 import Constants from 'expo-constants';
 import { supabase } from '../lib/supabase';
+import { installedVersion } from './appUpdatePrompt';
 
 export type BajujuNotificationKind =
   | 'new_experience'
@@ -72,6 +73,17 @@ async function savePushToken(userId: string, token: string) {
   });
 
   if (!upsertResult.error) {
+    // Versione della build installata (1.0.3, 1.0.4, 1.0.5...): serve per avvisare solo chi ha l'app vecchia.
+    const appVersion = installedVersion();
+    if (appVersion) {
+      await supabase
+        .from('push_tokens')
+        .update({ app_version: appVersion })
+        .eq('user_id', userId)
+        .eq('expo_push_token', token)
+        .then(() => undefined, () => undefined);
+    }
+
     const existingPreferencesResult = await supabase
       .from('notification_preferences')
       .select('enabled,notify_new_experience,notify_new_flash,notify_new_participant,notify_contact_request,notify_contact_accepted,notify_experience_cancelled,notify_experience_reminder,notify_chat_messages')

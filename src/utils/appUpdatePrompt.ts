@@ -46,12 +46,12 @@ export function isVersionLower(current: string, minimum: string) {
 
 // runtimeVersion usa la policy appVersion: coincide con la versione della build installata
 // dallo store, anche quando il codice JS arriva da un aggiornamento OTA.
-function installedVersion() {
+export function installedVersion() {
   const runtime = String(Updates.runtimeVersion || '').trim();
   return /^\d+(\.\d+)*$/.test(runtime) ? runtime : '';
 }
 
-async function openStore() {
+export async function openStore() {
   if (Platform.OS === 'android') {
     try {
       await Linking.openURL(`market://details?id=${ANDROID_PACKAGE}`);

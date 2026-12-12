@@ -46,6 +46,7 @@ import { BajujuLinkText } from '../../src/components/chat/BajujuLinkText';
 import { BajujuChatPhoto, BajujuChatPhotoButton } from '../../src/components/chat/BajujuChatPhoto';
 import { useBajujuMessageReactions } from '../../src/hooks/useBajujuMessageReactions';
 import { BajujuReactionChips, BajujuReactionPicker } from '../../src/components/chat/BajujuMessageReactions';
+import { BajujuReportMessageModal } from '../../src/components/chat/BajujuReportMessageModal';
 import { BajujuPhotoViewer } from '../../src/components/chat/BajujuPhotoViewer';
 import { CHAT_PHOTO_PLACEHOLDER, chatPhotoCaption } from '../../src/lib/bajujuChatPhotos';
 import { loadPremiumFullFeatureEventIds, loadPromotedEventIds } from '../../src/lib/promotedEvents';
@@ -510,7 +511,15 @@ export default function ExperienceDetailScreen() {
   );
 
   const [reactingTo, setReactingTo] = useState<string | null>(null);
+  const [reportingMessage, setReportingMessage] = useState<MessageRow | null>(null);
   const reactions = useBajujuMessageReactions('activity', experienceId, currentUserId, canUseChat && !chatHidden);
+  // "Segnala messaggio" sta nel menù che si apre tenendo premuto, solo sui messaggi degli altri.
+  const reportTarget = reactingTo
+    ? messages.find((m) => {
+        const authorId = String(m.user_id || m.sender_id || '');
+        return String(m.id || '') === reactingTo && !m.deleted_at && Boolean(authorId) && authorId !== currentUserId;
+      })
+    : undefined;
 
   useEffect(() => {
     chatAutoScrollDoneRef.current = false;
@@ -1238,11 +1247,9 @@ export default function ExperienceDetailScreen() {
     }
   }
 
-  async function reportMessage(item: MessageRow) {
+  async function reportMessage(item: MessageRow, reason: string) {
     if (!experienceId || !currentUserId) {
-      if (typeof window !== 'undefined') {
-        window.alert('Devi essere collegato per segnalare un messaggio.');
-      }
+      Alert.alert('Segnalazione', 'Devi essere collegato per segnalare un messaggio.');
       return;
     }
 
@@ -1250,9 +1257,7 @@ export default function ExperienceDetailScreen() {
     const reportedUserId = String(item.user_id || item.sender_id || '').trim();
 
     if (!messageId || !reportedUserId) {
-      if (typeof window !== 'undefined') {
-        window.alert('Non riesco a identificare questo messaggio.');
-      }
+      Alert.alert('Segnalazione', 'Non riesco a identificare questo messaggio.');
       return;
     }
 
@@ -1271,7 +1276,7 @@ export default function ExperienceDetailScreen() {
         user_id: reportedUserId,
         sender_id: reportedUserId,
         reported_user_id: reportedUserId,
-        reason: 'Messaggio chat segnalato dall’utente',
+        reason: `Messaggio chat segnalato: ${reason}`,
         message: messageText(item),
         content: messageText(item),
         body: messageText(item),
@@ -1282,15 +1287,11 @@ export default function ExperienceDetailScreen() {
       });
 
       if (result.error) {
-        if (typeof window !== 'undefined') {
-          window.alert(`Errore segnalazione: ${result.error.message}`);
-        }
+        Alert.alert('Errore segnalazione', result.error.message);
         return;
       }
 
-      if (typeof window !== 'undefined') {
-        window.alert('Messaggio segnalato. Grazie, lo controlleremo.');
-      }
+      Alert.alert('Messaggio segnalato', 'Grazie, lo controlleremo.');
     } catch (error: unknown) {
       const message =
         error instanceof Error
@@ -1299,6 +1300,11 @@ export default function ExperienceDetailScreen() {
 
       Alert.alert('Errore segnalazione', message);
     }
+  }
+
+  function confirmReportMessage(item: MessageRow) {
+    // Aspetta che il menù del tieni premuto si chiuda: su iOS due finestre insieme non si aprono.
+    setTimeout(() => setReportingMessage(item), 400);
   }
 
   function canPinMessage(item: MessageRow | undefined) {
@@ -2197,11 +2203,6 @@ export default function ExperienceDetailScreen() {
                                   <Text style={[styles.messageTime, isMine && styles.messageTimeMine]}>
                                     {formatMessageTime(item.created_at)}
                                   </Text>
-                                  {!isMine && !deleted ? (
-                                    <Pressable onPress={() => reportMessage(item)} hitSlop={8}>
-                                      <Text style={styles.reportMessageText}>Segnala</Text>
-                                    </Pressable>
-                                  ) : null}
                                   {isMine && !deleted ? (
                                     <Pressable onPress={() => confirmDeleteMessage(item)} hitSlop={8} accessibilityLabel="Elimina messaggio">
                                       <Text style={[styles.reportMessageText, styles.deleteMessageTextMine]}>Elimina</Text>
@@ -2311,6 +2312,22 @@ export default function ExperienceDetailScreen() {
                           const target = reactingTo;
                           setReactingTo(null);
                           if (target) void reactions.toggleReaction(target, emoji);
+                        }}
+                        onReport={reportTarget ? () => {
+                          setReactingTo(null);
+                          confirmReportMessage(reportTarget);
+                        } : undefined}
+                      />
+
+                      <BajujuReportMessageModal
+                        visible={Boolean(reportingMessage)}
+                        messagePreview={reportingMessage ? messageText(reportingMessage) : undefined}
+                        onClose={() => setReportingMessage(null)}
+                        onConfirm={async (reason) => {
+                          const target = reportingMessage;
+                          if (!target) return;
+                          await reportMessage(target, reason);
+                          setReportingMessage(null);
                         }}
                       />
 

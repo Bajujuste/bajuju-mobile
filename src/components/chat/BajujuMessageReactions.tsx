@@ -49,12 +49,15 @@ export function BajujuReactionPicker({
   selected,
   onSelect,
   onClose,
+  onReport,
   extraAction,
 }: {
   visible: boolean;
   selected?: string | null;
   onSelect: (emoji: string) => void;
   onClose: () => void;
+  /** Se presente, mostra in fondo il tasto rosso "Segnala messaggio". */
+  onReport?: () => void;
   /** Azione in più sotto le emoji (es. "Fissa in chat"). */
   extraAction?: { label: string; onPress: () => void } | null;
 }) {
@@ -84,6 +87,17 @@ export function BajujuReactionPicker({
           {extraAction ? (
             <Pressable onPress={extraAction.onPress} hitSlop={6} style={styles.extraButton} accessibilityRole="button">
               <Text style={styles.extraText}>{extraAction.label}</Text>
+            </Pressable>
+          ) : null}
+          {onReport ? (
+            <Pressable
+              onPress={onReport}
+              hitSlop={6}
+              style={styles.reportButton}
+              accessibilityRole="button"
+              accessibilityLabel="Segnala messaggio"
+            >
+              <Text style={styles.reportText}>🚩 Segnala messaggio</Text>
             </Pressable>
           ) : null}
           <Pressable onPress={onClose} hitSlop={6} style={styles.closeButton}>
@@ -122,6 +136,17 @@ const styles = StyleSheet.create({
   emojiText: { fontSize: 28 },
   removeButton: { marginTop: 14 },
   removeText: { color: PINK, fontSize: 13, fontFamily: BAJUJU_FONTS.bold, textDecorationLine: 'underline' },
+  reportButton: {
+    marginTop: 16,
+    alignSelf: 'stretch',
+    paddingVertical: 11,
+    borderRadius: 14,
+    borderWidth: 1.5,
+    borderColor: '#D92D20',
+    backgroundColor: '#FEF3F2',
+    alignItems: 'center',
+  },
+  reportText: { color: '#D92D20', fontSize: 14, fontFamily: BAJUJU_FONTS.bold },
   extraButton: {
     marginTop: 14,
     paddingVertical: 10,

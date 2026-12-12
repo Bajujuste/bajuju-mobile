@@ -5,7 +5,10 @@ import { StyleProp, StyleSheet, Text, View, ViewStyle } from 'react-native';
 import { useIsBajujuBlacklisted } from '../../hooks/useBajujuBlacklist';
 import { BAJUJU_COLORS, BAJUJU_FONTS } from '../../theme/bajujuTheme';
 
-const LABEL = 'ADMIN';
+const LABEL = 'BAJUJU';
+// Rosa abat-jour (cipria tenue) per il cerchio degli admin; testo rosa scuro per leggerlo bene.
+const RING_COLOR = '#F4C2C2';
+const RING_TEXT_COLOR = '#9E4A5E';
 
 type BajujuAdminRingProps = {
   // Diametro della foto che sta dentro al cerchio.
@@ -17,7 +20,7 @@ type BajujuAdminRingProps = {
   userId?: string | null;
 };
 
-// Cerchio oro con "ADMIN" scritto sul bordo e stellina: fa riconoscere gli admin ovunque c'è la loro foto.
+// Cerchio rosa abat-jour con "BAJUJU" scritto sul bordo e stellina: fa riconoscere gli admin ovunque c'è la loro foto.
 // Se l'utente non è admin restituisce la foto così com'è.
 export function BajujuAdminRing({ size, isAdmin, children, style, userId }: BajujuAdminRingProps) {
   const blacklisted = useIsBajujuBlacklisted(userId);
@@ -91,7 +94,7 @@ export function BajujuAdminRing({ size, isAdmin, children, style, userId }: Baju
           { width: badge, height: badge, borderRadius: badge / 2, left: badgeOffset, top: badgeOffset },
         ]}
       >
-        <Ionicons name="star" size={Math.round(badge * 0.55)} color={BAJUJU_COLORS.white} />
+        <Ionicons name="star" size={Math.round(badge * 0.55)} color={RING_TEXT_COLOR} />
       </View>
     </View>
   );
@@ -106,13 +109,13 @@ const styles = StyleSheet.create({
   ring: {
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: BAJUJU_COLORS.gold,
+    backgroundColor: RING_COLOR,
   },
   letter: {
     position: 'absolute',
     textAlign: 'center',
     includeFontPadding: false,
-    color: BAJUJU_COLORS.white,
+    color: RING_TEXT_COLOR,
     fontFamily: BAJUJU_FONTS.bold,
   },
   badge: {
@@ -121,6 +124,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     borderWidth: 2,
     borderColor: BAJUJU_COLORS.white,
-    backgroundColor: BAJUJU_COLORS.gold,
+    backgroundColor: RING_COLOR,
   },
 });

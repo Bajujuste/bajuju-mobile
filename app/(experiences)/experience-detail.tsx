@@ -2138,6 +2138,14 @@ export default function ExperienceDetailScreen() {
                             const openReactions = deleted || !id ? undefined : () => setReactingTo(id);
                             const joinLeave = deleted ? null : chatJoinLeaveKind(messageText(item));
 
+                            if (joinLeave === 'red') {
+                              return (
+                                <View key={item.id || `${userId}-${index}`} style={[styles.joinLeaveBubble, styles.redBubble]}>
+                                  <Text style={styles.joinLeaveText}>{chatJoinLeaveText(messageText(item))}</Text>
+                                </View>
+                              );
+                            }
+
                             if (joinLeave) {
                               return (
                                 <Pressable
@@ -3172,6 +3180,9 @@ const styles = StyleSheet.create({
   },
   leaveBubble: {
     backgroundColor: '#8E8E93',
+  },
+  redBubble: {
+    backgroundColor: '#D93025',
   },
   joinLeaveText: {
     fontFamily: F.semiBold,

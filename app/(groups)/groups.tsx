@@ -40,6 +40,15 @@ type GroupRequestRow = {
   review_note?: string | null;
 };
 
+// Gruppi mostrati sempre per primi nell'elenco (scelti da Bajuju), nell'ordine indicato.
+// "Gite di un giorno partenza Bergamo".
+const PINNED_GROUP_IDS = ['102d3c71-836a-4012-93bf-9e34138964ae'];
+
+function pinnedRank(groupId: string) {
+  const position = PINNED_GROUP_IDS.indexOf(groupId);
+  return position === -1 ? PINNED_GROUP_IDS.length : position;
+}
+
 export default function GroupsScreen() {
   const [groups, setGroups] = useState<BajujuGroupCard[]>([]);
   const pendingRequests = useMyPendingJoinRequests();
@@ -126,7 +135,7 @@ export default function GroupsScreen() {
 
   const hasSearch = search.trim().length > 0;
   // Iscritto = gruppi di altri dove sono dentro; Proprietario = gruppi che ho creato io.
-  // Ordine: prima i gruppi con più iscritti, poi a scendere (a pari iscritti resta l'ordine di prima).
+  // Ordine: prima i gruppi fissati (PINNED_GROUP_IDS), poi quelli con più iscritti, poi a scendere (a pari iscritti resta l'ordine di prima).
   const visibleGroups = groups
     .filter((group) => {
       const owned = group.ownerId === userId;
@@ -135,7 +144,12 @@ export default function GroupsScreen() {
       return true;
     })
     .map((group, index) => ({ group, index }))
-    .sort((a, b) => b.group.memberCount - a.group.memberCount || a.index - b.index)
+    .sort(
+      (a, b) =>
+        pinnedRank(a.group.id) - pinnedRank(b.group.id) ||
+        b.group.memberCount - a.group.memberCount ||
+        a.index - b.index
+    )
     .map(({ group }) => group);
   const listTitle = hasSearch
     ? 'Risultati'

@@ -484,6 +484,21 @@
       "platform",
       "app_version",
       "accepted_at"
+    ],
+    "activity_polls": [
+      "id",
+      "activity_id",
+      "created_by",
+      "question",
+      "options",
+      "closed_at",
+      "created_at"
+    ],
+    "activity_poll_votes": [
+      "poll_id",
+      "user_id",
+      "option_index",
+      "updated_at"
     ]
   },
   "functions": [
@@ -578,6 +593,10 @@
     "review_group_join_request",
     "set_updated_at",
     "vote_group_poll",
-    "bajuju_admin_send_voice_as_bajuju"
+    "bajuju_admin_send_voice_as_bajuju",
+    "create_activity_poll",
+    "get_activity_polls",
+    "manage_activity_poll",
+    "vote_activity_poll"
   ]
 }

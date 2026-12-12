@@ -54,10 +54,12 @@ import { BajujuCancelEventModal } from '../../src/components/experiences/BajujuC
 import { BajujuLeaveEventModal } from '../../src/components/experiences/BajujuLeaveEventModal';
 import { BajujuWalkTogetherCard } from '../../src/components/experiences/BajujuWalkTogetherCard';
 import { BajujuRemoveParticipantModal } from '../../src/components/experiences/BajujuRemoveParticipantModal';
+import { BajujuEventPolls } from '../../src/components/experiences/BajujuEventPolls';
 import { ADMIN_AS_BAJUJU_HINT, sendChatAsBajuju, sendVoiceAsBajuju } from '../../src/utils/sendChatAsBajuju';
 import { BajujuChatVoiceButton, BajujuChatVoiceMessage } from '../../src/components/chat/BajujuChatVoice';
 import { CHAT_VOICE_PLACEHOLDER, chatVoiceCaption } from '../../src/lib/bajujuChatVoice';
 import { effectiveAdminAsync } from '../../src/lib/adminViewMode';
+import { savePendingEventLink } from '../../src/lib/pendingEventLink';
 import { meetingPlaceOneLine, splitMeetingPlace } from '../../src/utils/meetingPlace';
 
 const bajujuLogo = require('../../assets/brand/bajuju-logo.png');
@@ -355,6 +357,7 @@ export default function ExperienceDetailScreen() {
   const [requestsOpen, setRequestsOpen] = useState(false);
   const [reviewBusyUserId, setReviewBusyUserId] = useState('');
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [needsLogin, setNeedsLogin] = useState(false);
   const [activeTab, setActiveTab] = useState<'chat' | 'gallery'>('chat');
   const [descriptionExpanded, setDescriptionExpanded] = useState(false);
   const [participantsOpen, setParticipantsOpen] = useState(false);
@@ -686,6 +689,19 @@ export default function ExperienceDetailScreen() {
     const authResult = await supabase.auth.getUser();
     const userId = authResult.data.user?.id || null;
     setCurrentUserId(userId);
+    setNeedsLogin(false);
+
+    // Chi apre il link di un evento senza essere collegato non può leggerlo (RLS):
+    // invece di "non disponibile" gli chiediamo di accedere e poi lo riapriamo.
+    if (!userId) {
+      await savePendingEventLink(String(experienceId));
+      setExperience(null);
+      setNeedsLogin(true);
+      setErrorMessage('Per vedere questo evento accedi o iscriviti a Bajuju. È gratis!');
+      setLoading(false);
+      return;
+    }
+
     let userIsAdmin = false;
 
     if (userId) {
@@ -1730,6 +1746,16 @@ export default function ExperienceDetailScreen() {
               <Text style={styles.messageText}>
                 {loading ? 'Caricamento esperienza...' : errorMessage || 'Esperienza non trovata.'}
               </Text>
+              {!loading && needsLogin ? (
+                <View style={{ gap: 10 }}>
+                  <Pressable style={styles.loginButton} onPress={() => router.push('/login' as any)}>
+                    <Text style={styles.loginButtonText}>Accedi</Text>
+                  </Pressable>
+                  <Pressable style={[styles.loginButton, styles.registerButton]} onPress={() => router.push('/register' as any)}>
+                    <Text style={[styles.loginButtonText, styles.registerButtonText]}>Iscriviti gratis</Text>
+                  </Pressable>
+                </View>
+              ) : null}
             </View>
           ) : (
             <>
@@ -2078,6 +2104,13 @@ export default function ExperienceDetailScreen() {
                     </Text>
                   ) : (
                     <View>
+                      <BajujuEventPolls
+                        activityId={String(experienceId || '')}
+                        currentUserId={String(currentUserId || '')}
+                        canSeePolls={canUseChat}
+                        canCreate={canEditExperience}
+                        refreshKey={messages.length}
+                      />
                       {!premiumChatBeforeOpen && messages.length === 0 ? (
                         <Text style={styles.emptySmallText}>Ancora nessun messaggio.</Text>
                       ) : (
@@ -2115,17 +2148,31 @@ export default function ExperienceDetailScreen() {
                             const openReactions = deleted || !id ? undefined : () => setReactingTo(id);
                             const joinLeave = deleted ? null : chatJoinLeaveKind(messageText(item));
 
+                            if (joinLeave === 'red') {
+                              return (
+                                <View key={item.id || `${userId}-${index}`} style={[styles.joinLeaveBubble, styles.redBubble]}>
+                                  <Text style={styles.joinLeaveText}>{chatJoinLeaveText(messageText(item))}</Text>
+                                </View>
+                              );
+                            }
+
                             if (joinLeave) {
                               return (
-                                <View
+                                <Pressable
                                   key={item.id || `${userId}-${index}`}
-                                  style={[
+                                  // Tocco sulla nuvoletta "si è iscritto"/"si è disiscritto": apre il profilo della persona
+                                  // (anche se ha lasciato l'evento), da cui si può metterla in blacklist.
+                                  onPress={userId ? () => openParticipantProfile(userId) : undefined}
+                                  disabled={!userId}
+                                  accessibilityRole="button"
+                                  style={({ pressed }) => [
                                     styles.joinLeaveBubble,
                                     joinLeave === 'join' ? styles.joinBubble : styles.leaveBubble,
+                                    pressed && { opacity: 0.7 },
                                   ]}
                                 >
                                   <Text style={styles.joinLeaveText}>{chatJoinLeaveText(messageText(item))}</Text>
-                                </View>
+                                </Pressable>
                               );
                             }
 
@@ -2648,6 +2695,25 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: C.plum,
   },
+  loginButton: {
+    paddingVertical: 14,
+    borderRadius: 14,
+    alignItems: 'center',
+    backgroundColor: C.plum,
+  },
+  loginButtonText: {
+    fontFamily: F.semiBold,
+    fontSize: 16,
+    color: C.white,
+  },
+  registerButton: {
+    backgroundColor: C.white,
+    borderWidth: 1,
+    borderColor: C.plum,
+  },
+  registerButtonText: {
+    color: C.plum,
+  },
   messageText: {
     fontFamily: F.medium,
     color: C.muted,
@@ -3123,6 +3189,9 @@ const styles = StyleSheet.create({
   },
   leaveBubble: {
     backgroundColor: '#8E8E93',
+  },
+  redBubble: {
+    backgroundColor: '#D93025',
   },
   joinLeaveText: {
     fontFamily: F.semiBold,

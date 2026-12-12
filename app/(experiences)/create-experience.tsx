@@ -2,7 +2,6 @@ import { Ionicons } from '@expo/vector-icons';
 import DateTimePicker, { DateTimePickerEvent } from '@react-native-community/datetimepicker';
 import { router, useLocalSearchParams } from 'expo-router';
 import * as ImageManipulator from 'expo-image-manipulator';
-import * as ImagePicker from 'expo-image-picker';
 import { useBajujuPhotoPicker } from '../../src/components/useBajujuPhotoPicker';
 import React, { useEffect, useState } from 'react';
 import {
@@ -348,13 +347,7 @@ export default function CreateExperienceScreen() {
 
   async function handlePickPhoto() {
     try {
-      const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
-      if (!permission.granted) {
-        Alert.alert('Foto esperienza', 'Autorizza l’accesso alle immagini per scegliere la foto dell’esperienza.');
-        return;
-      }
-
-      const picked = await pickPhoto({ aspect: [16, 9], quality: 0.9, fitWhole: true });
+      const picked = await pickPhoto({ aspect: [16, 9], quality: 0.9, fitWhole: true, withCategoryCovers: true });
       if (!picked) return;
 
       const resized = await ImageManipulator.manipulateAsync(

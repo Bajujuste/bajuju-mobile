@@ -18,6 +18,8 @@ export type BajujuReactionSummary = {
   emoji: string;
   count: number;
   mine: boolean;
+  /** Chi ha messo questa emoji, in ordine di arrivo. */
+  userIds: string[];
 };
 
 const SELECT = 'id,message_id,user_id,emoji,created_at';
@@ -99,10 +101,11 @@ export function useBajujuMessageReactions(
       counts[messageId] = counts[messageId] || {};
       order[messageId] = order[messageId] || [];
       if (!counts[messageId][emoji]) {
-        counts[messageId][emoji] = { emoji, count: 0, mine: false };
+        counts[messageId][emoji] = { emoji, count: 0, mine: false, userIds: [] };
         order[messageId].push(emoji);
       }
       counts[messageId][emoji].count += 1;
+      if (row.user_id) counts[messageId][emoji].userIds.push(String(row.user_id));
       if (String(row.user_id) === String(currentUserId)) counts[messageId][emoji].mine = true;
     });
 

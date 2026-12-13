@@ -1,5 +1,8 @@
-import React from 'react';
-import { Modal, Pressable, StyleProp, StyleSheet, Text, View, ViewStyle } from 'react-native';
+import { router } from 'expo-router';
+import React, { useEffect, useMemo, useState } from 'react';
+import { ActivityIndicator, Image, Modal, Pressable, ScrollView, StyleProp, StyleSheet, Text, View, ViewStyle } from 'react-native';
+
+import { supabase } from '../../lib/supabase';
 
 import type { BajujuReactionSummary } from '../../hooks/useBajujuMessageReactions';
 import { BAJUJU_COLORS, BAJUJU_FONTS } from '../../theme/bajujuTheme';
@@ -10,7 +13,7 @@ const PINK = BAJUJU_COLORS.brightPink;
 const PALE_PINK = BAJUJU_COLORS.palePink;
 const PLUM = BAJUJU_COLORS.plum;
 
-/** Pallini sotto al messaggio: emoji + quante persone. Tocco = metti/togli la stessa emoji. */
+/** Pallini sotto al messaggio: emoji + quante persone. Tocco = metti/togli la stessa emoji. Tieni premuto = chi ha reagito. */
 export function BajujuReactionChips({
   reactions,
   alignRight,
@@ -22,14 +25,18 @@ export function BajujuReactionChips({
   onToggle: (emoji: string) => void;
   style?: StyleProp<ViewStyle>;
 }) {
+  const [whoEmoji, setWhoEmoji] = useState<string | null>(null);
   if (!reactions || reactions.length === 0) return null;
 
   return (
     <View style={[styles.chipsRow, alignRight ? styles.chipsRight : styles.chipsLeft, style]}>
+      <BajujuReactionWhoModal reactions={reactions} focusEmoji={whoEmoji} onClose={() => setWhoEmoji(null)} />
       {reactions.map((reaction) => (
         <Pressable
           key={reaction.emoji}
           onPress={() => onToggle(reaction.emoji)}
+          onLongPress={() => setWhoEmoji(reaction.emoji)}
+          delayLongPress={350}
           hitSlop={4}
           style={[styles.chip, reaction.mine && styles.chipMine]}
           accessibilityRole="button"
@@ -40,6 +47,129 @@ export function BajujuReactionChips({
         </Pressable>
       ))}
     </View>
+  );
+}
+
+function reactionProfileName(profile: Record<string, any> | undefined) {
+  const value =
+    profile?.full_name ||
+    profile?.display_name ||
+    profile?.name ||
+    profile?.nome ||
+    profile?.username ||
+    profile?.first_name ||
+    profile?.nickname ||
+    '';
+  return value ? String(value).trim() : 'Utente Bajuju';
+}
+
+function reactionProfilePhoto(profile: Record<string, any> | undefined) {
+  return String(
+    profile?.avatar_url ||
+      profile?.photo_url ||
+      profile?.profile_photo_url ||
+      profile?.profile_image_url ||
+      profile?.image_url ||
+      profile?.foto ||
+      ''
+  ).trim();
+}
+
+/** Elenco di chi ha reagito al messaggio (nome + foto), aperto tenendo premuto un pallino. */
+function BajujuReactionWhoModal({
+  reactions,
+  focusEmoji,
+  onClose,
+}: {
+  reactions: BajujuReactionSummary[];
+  focusEmoji: string | null;
+  onClose: () => void;
+}) {
+  const visible = Boolean(focusEmoji);
+  const [profiles, setProfiles] = useState<Record<string, Record<string, any>>>({});
+  const [loading, setLoading] = useState(false);
+
+  // L'emoji tenuta premuta va in cima, poi le altre.
+  const rows = useMemo(() => {
+    const ordered = [...reactions].sort((a, b) => (a.emoji === focusEmoji ? -1 : b.emoji === focusEmoji ? 1 : 0));
+    return ordered.flatMap((reaction) => (reaction.userIds || []).map((userId) => ({ userId, emoji: reaction.emoji })));
+  }, [focusEmoji, reactions]);
+
+  const idsKey = useMemo(() => [...new Set(rows.map((row) => row.userId))].sort().join(','), [rows]);
+
+  useEffect(() => {
+    if (!visible || !idsKey) return;
+    const ids = idsKey.split(',').filter((id) => !(id in profiles));
+    if (ids.length === 0) return;
+    let cancelled = false;
+    setLoading(true);
+    (async () => {
+      const result = await supabase.from('profiles').select('*').in('id', ids);
+      if (cancelled) return;
+      setLoading(false);
+      if (result.error) return;
+      setProfiles((previous) => {
+        const next = { ...previous };
+        ids.forEach((id) => {
+          if (!(id in next)) next[id] = {};
+        });
+        ((result.data || []) as Record<string, any>[]).forEach((profile) => {
+          if (profile?.id) next[String(profile.id)] = profile;
+        });
+        return next;
+      });
+    })();
+    return () => {
+      cancelled = true;
+      setLoading(false);
+    };
+    // profiles escluso apposta: chi è già caricato non si ricarica.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [idsKey, visible]);
+
+  return (
+    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
+      <Pressable style={styles.backdrop} onPress={onClose}>
+        <Pressable style={styles.card} onPress={() => {}}>
+          <Text style={styles.title}>Chi ha reagito</Text>
+          <ScrollView style={styles.whoList} contentContainerStyle={styles.whoListContent}>
+            {rows.map((row) => {
+              const profile = profiles[row.userId];
+              const name = profile ? reactionProfileName(profile) : '';
+              const photo = reactionProfilePhoto(profile);
+              return (
+                <Pressable
+                  key={`${row.emoji}-${row.userId}`}
+                  style={styles.whoRow}
+                  onPress={() => {
+                    onClose();
+                    router.push({ pathname: '/user-profile' as any, params: { userId: row.userId } });
+                  }}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${name || 'Utente'} ha reagito con ${row.emoji}`}
+                >
+                  {photo ? (
+                    <Image source={{ uri: photo }} style={styles.whoAvatar} />
+                  ) : (
+                    <View style={[styles.whoAvatar, styles.whoAvatarEmpty]}>
+                      <Text style={styles.whoInitial}>{(name || '?').charAt(0).toUpperCase()}</Text>
+                    </View>
+                  )}
+                  <Text style={styles.whoName} numberOfLines={1}>
+                    {name || (loading ? 'Carico…' : 'Utente Bajuju')}
+                  </Text>
+                  <Text style={styles.whoEmoji}>{row.emoji}</Text>
+                </Pressable>
+              );
+            })}
+            {loading && rows.length === 0 ? <ActivityIndicator color={PINK} /> : null}
+          </ScrollView>
+          <Pressable onPress={onClose} hitSlop={6} style={styles.closeButton}>
+            <Text style={styles.closeText}>Chiudi</Text>
+          </Pressable>
+        </Pressable>
+      </Pressable>
+    </Modal>
   );
 }
 
@@ -156,5 +286,13 @@ const styles = StyleSheet.create({
   },
   extraText: { color: '#fff', fontSize: 14, fontFamily: BAJUJU_FONTS.bold },
   closeButton: { marginTop: 12 },
+  whoList: { alignSelf: 'stretch', maxHeight: 360 },
+  whoListContent: { gap: 4 },
+  whoRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8, paddingHorizontal: 6 },
+  whoAvatar: { width: 40, height: 40, borderRadius: 20, backgroundColor: PALE_PINK },
+  whoAvatarEmpty: { alignItems: 'center', justifyContent: 'center' },
+  whoInitial: { color: PLUM, fontSize: 16, fontFamily: BAJUJU_FONTS.bold },
+  whoName: { flex: 1, color: PLUM, fontSize: 15, fontFamily: BAJUJU_FONTS.semiBold },
+  whoEmoji: { fontSize: 22 },
   closeText: { color: BAJUJU_COLORS.muted, fontSize: 13, fontFamily: BAJUJU_FONTS.semiBold },
 });

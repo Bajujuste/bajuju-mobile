@@ -95,7 +95,7 @@ export default function RootLayout() {
 
   // Scelta della gestione tastiera (nuova solo da build 1.0.5 e se accesa da app_settings): va fatta prima di mostrare le schermate.
   const keyboardModeReady = useKeyboardModeReady();
-  useAppUpdatePrompt();
+  useAppUpdatePrompt(pathname);
   useAppAnnouncement();
   useOtaAutoUpdate();
 

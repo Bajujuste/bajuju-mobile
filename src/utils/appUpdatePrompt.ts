@@ -4,11 +4,12 @@ import { useEffect } from 'react';
 import { Alert, AppState, Linking, Platform } from 'react-native';
 
 import { supabase } from '../lib/supabase';
+import { hasCompleteRequiredProfile } from './profileCompletion';
 
 // Versione minima consigliata, gestita da remoto in app_settings (una riga per piattaforma):
 //   min_app_version_android = 1.0.4
 //   min_app_version_ios     = 1.0.4
-// Senza la riga l'avviso non compare mai. L'avviso non blocca l'app: "Più tardi" lo rimanda.
+// Senza la riga l'avviso non compare mai. L'avviso non blocca l'app.
 const MIN_VERSION_KEYS = {
   android: 'min_app_version_android',
   ios: 'min_app_version_ios',
@@ -16,12 +17,6 @@ const MIN_VERSION_KEYS = {
 
 const ANDROID_PACKAGE = 'it.bajuju.mobile';
 const IOS_APP_STORE_ID = '6790152821';
-const SNOOZE_STORAGE_KEY = 'bajuju-update-prompt-snoozed-until-v1';
-const SNOOZE_MS = 24 * 60 * 60 * 1000;
-const MIN_CHECK_INTERVAL_MS = 30 * 60 * 1000;
-
-let promptVisible = false;
-let lastCheckAt = 0;
 
 function parseVersion(value: string) {
   return value
@@ -68,87 +63,121 @@ export async function openStore() {
   }
 }
 
-async function isSnoozed() {
-  try {
-    const raw = await AsyncStorage.getItem(SNOOZE_STORAGE_KEY);
-    return Number(raw || 0) > Date.now();
-  } catch {
-    return false;
-  }
+// L'avviso compare UNA volta sola per dispositivo per ogni versione minima impostata
+// (se in app_settings si alza la versione minima, compare di nuovo una volta).
+const SHOWN_STORAGE_KEY = 'bajuju-update-prompt-shown-min-version-v2';
+// Schermate in cui l'avviso non deve mai comparire: accesso, registrazione, recupero password
+// e completamento profilo. Compare solo quando l'utente è dentro l'app con il profilo completo.
+const BLOCKED_PATHS = new Set([
+  '/', '/login', '/register', '/forgot-password', '/reset-password',
+  '/auth/callback', '/profile', '/privacy', '/rules',
+]);
+const SETTLE_DELAY_MS = 4000;
+
+let currentPathname = '';
+let checkRunning = false;
+let alreadyHandled = false;
+
+function isBlockedPath(pathname: string) {
+  return !pathname || BLOCKED_PATHS.has(pathname) || pathname.startsWith('/auth');
 }
 
-function snooze() {
-  void AsyncStorage.setItem(SNOOZE_STORAGE_KEY, String(Date.now() + SNOOZE_MS)).catch(() => {});
+async function readShownVersion() {
+  try {
+    return (await AsyncStorage.getItem(SHOWN_STORAGE_KEY)) || '';
+  } catch {
+    return '';
+  }
 }
 
 async function checkForRequiredUpdate() {
   if (Platform.OS !== 'android' && Platform.OS !== 'ios') return;
-  if (promptVisible) return;
-  if (Date.now() - lastCheckAt < MIN_CHECK_INTERVAL_MS) return;
-  lastCheckAt = Date.now();
+  if (alreadyHandled || checkRunning) return;
+  if (isBlockedPath(currentPathname)) return;
 
   const current = installedVersion();
   if (!current) return;
-  if (await isSnoozed()) return;
 
-  const result = await supabase
-    .from('app_settings')
-    .select('setting_value')
-    .eq('setting_key', MIN_VERSION_KEYS[Platform.OS])
-    .maybeSingle();
+  checkRunning = true;
+  try {
+    const sessionResult = await supabase.auth.getSession();
+    const userId = sessionResult.data.session?.user?.id;
+    if (!userId) return;
 
-  const minimum = String(result.data?.setting_value || '').trim();
-  if (result.error || !minimum || !isVersionLower(current, minimum)) return;
+    const result = await supabase
+      .from('app_settings')
+      .select('setting_value')
+      .eq('setting_key', MIN_VERSION_KEYS[Platform.OS])
+      .maybeSingle();
 
-  promptVisible = true;
-  const storeName = Platform.OS === 'ios' ? "l'App Store" : 'il Play Store';
+    const minimum = String(result.data?.setting_value || '').trim();
+    if (result.error || !minimum || !isVersionLower(current, minimum)) return;
 
-  Alert.alert(
-    'Nuova versione di Bajuju',
-    `È disponibile un aggiornamento con novità e correzioni. Aggiorna l'app da ${storeName}.`,
-    [
-      {
-        text: 'Più tardi',
-        style: 'cancel',
-        onPress: () => {
-          promptVisible = false;
-          snooze();
-        },
-      },
-      {
-        text: 'Aggiorna',
-        onPress: () => {
-          promptVisible = false;
-          void openStore();
-        },
-      },
-    ],
-    {
-      cancelable: true,
-      onDismiss: () => {
-        promptVisible = false;
-        snooze();
-      },
+    if ((await readShownVersion()) === minimum) {
+      alreadyHandled = true;
+      return;
     }
-  );
+
+    const profileResult = await supabase.from('profiles').select('*').eq('id', userId).maybeSingle();
+    if (profileResult.error || !hasCompleteRequiredProfile(profileResult.data)) return;
+
+    // Ricontrollo: nel frattempo l'utente potrebbe essere andato su login/profilo.
+    if (isBlockedPath(currentPathname) || alreadyHandled) return;
+
+    // Segnato come già mostrato PRIMA di aprirlo: anche se l'app si ricarica (OTA) o l'utente
+    // esce e rientra, non ricompare più.
+    alreadyHandled = true;
+    await AsyncStorage.setItem(SHOWN_STORAGE_KEY, minimum).catch(() => {});
+
+    const storeName = Platform.OS === 'ios' ? "l'App Store" : 'il Play Store';
+
+    Alert.alert(
+      'Nuova versione di Bajuju',
+      `È disponibile un aggiornamento con novità e correzioni. Aggiorna l'app da ${storeName}.`,
+      [
+        { text: 'Più tardi', style: 'cancel' },
+        { text: 'Aggiorna', onPress: () => void openStore() },
+      ],
+      { cancelable: true }
+    );
+  } finally {
+    checkRunning = false;
+  }
 }
 
-// Controlla all'avvio e quando l'app torna in primo piano.
-export function useAppUpdatePrompt() {
+// Controlla quando l'utente arriva in una schermata dell'app (non login/registrazione/recupero
+// password/profilo) e al ritorno in primo piano, aspettando qualche secondo che la schermata si assesti.
+export function useAppUpdatePrompt(pathname: string) {
+  currentPathname = pathname;
+
   useEffect(() => {
     if (Platform.OS === 'web') return;
+    if (alreadyHandled || isBlockedPath(pathname)) return;
 
-    const run = () => {
+    const timer = setTimeout(() => {
       checkForRequiredUpdate().catch(() => {
         console.log('Controllo aggiornamento app non disponibile.');
       });
-    };
+    }, SETTLE_DELAY_MS);
 
-    run();
+    return () => clearTimeout(timer);
+  }, [pathname]);
+
+  useEffect(() => {
+    if (Platform.OS === 'web') return;
+
+    let timer: ReturnType<typeof setTimeout> | null = null;
     const subscription = AppState.addEventListener('change', (state) => {
-      if (state === 'active') run();
+      if (state !== 'active' || alreadyHandled) return;
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => {
+        checkForRequiredUpdate().catch(() => {});
+      }, SETTLE_DELAY_MS);
     });
 
-    return () => subscription.remove();
+    return () => {
+      if (timer) clearTimeout(timer);
+      subscription.remove();
+    };
   }, []);
 }

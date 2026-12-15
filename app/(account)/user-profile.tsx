@@ -159,18 +159,25 @@ async function fetchUpcomingOrganizedEvents(userId: string) {
   });
 }
 
+// Conta solo gli eventi davvero svolti: la persona è ancora iscritta (status "partecipo",
+// non "interessato" né "annullato"), l'evento non è eliminato/annullato ed è già passato.
 async function safeFetchParticipantRows(userId: string) {
   const result = await supabase
     .from('activity_participants')
-    .select('id,activity_id,status,user_id')
-    .eq('user_id', userId);
+    .select('id,activity_id,status,user_id,activities(id,activity_date,activity_time,status,deleted_at)')
+    .eq('user_id', userId)
+    .eq('status', 'partecipo');
 
   if (result.error || !result.data) return [];
 
-  return (result.data as LooseRow[]).filter((row) => {
-    const status = String(row.status || '').toLowerCase();
+  const now = Date.now();
 
-    return !['cancelled', 'canceled', 'rejected', 'left', 'deleted'].includes(status);
+  return (result.data as LooseRow[]).filter((row) => {
+    const activity = (Array.isArray(row.activities) ? row.activities[0] : row.activities) as LooseRow | null;
+    if (!activity || isClosedActivity(activity)) return false;
+
+    const moment = activityMoment(activity);
+    return Boolean(moment && moment.getTime() < now);
   });
 }
 

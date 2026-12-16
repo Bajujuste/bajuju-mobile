@@ -328,6 +328,9 @@ export default function ExperienceDetailScreen() {
   const adminIds = useBajujuAdminIds();
   const [isCurrentUserAdmin, setIsCurrentUserAdmin] = useState(false);
   const [experience, setExperience] = useState<ActivityRow | null>(null);
+  // Ultima versione dell'evento, per ricaricare i partecipanti da realtime/focus senza ricreare i listener.
+  const experienceRef = useRef<ActivityRow | null>(null);
+  experienceRef.current = experience;
   const [eventLocation, setEventLocation] = useState<BajujuLocation | null>(null);
   const [participants, setParticipants] = useState<ParticipantRow[]>([]);
   const [profiles, setProfiles] = useState<Record<string, ProfileRow>>({});
@@ -552,11 +555,8 @@ export default function ExperienceDetailScreen() {
       .eq('activity_id', activityId)
       .limit(200);
 
-    if (participantsResult.error) {
-      setParticipants([]);
-      setProfiles({});
-      return;
-    }
+    // In caso di errore (es. rete assente) si tiene l'elenco già mostrato.
+    if (participantsResult.error) return;
 
     // La RLS nasconde già i partecipanti bloccati in entrambe le direzioni.
     const rows = ((participantsResult.data || []) as ParticipantRow[]).filter(participantIsActive);
@@ -781,12 +781,14 @@ export default function ExperienceDetailScreen() {
           .maybeSingle();
         if (!cancelled && !refreshed.error && refreshed.data) {
           setExperience(refreshed.data as ActivityRow);
+          // Anche i partecipanti: chi è uscito o entrato nel frattempo deve sparire/apparire.
+          void loadParticipants(experienceId, refreshed.data as ActivityRow);
         }
       })();
       return () => {
         cancelled = true;
       };
-    }, [experienceId])
+    }, [experienceId, loadParticipants])
   );
 
   useEffect(() => {
@@ -814,6 +816,9 @@ export default function ExperienceDetailScreen() {
         () => {
           void loadMessages(experienceId);
           void loadPinnedMessage(experienceId);
+          // Iscrizione, uscita e rimozione scrivono sempre una nuvoletta in chat:
+          // ricarico anche i partecipanti, così chi esce sparisce subito dall'elenco.
+          void loadParticipants(experienceId, experienceRef.current);
         }
       )
       .on(
@@ -833,13 +838,14 @@ export default function ExperienceDetailScreen() {
         if (status === 'SUBSCRIBED') {
           void loadMessages(experienceId);
           void loadPinnedMessage(experienceId);
+          if (experienceRef.current) void loadParticipants(experienceId, experienceRef.current);
         }
       });
 
     return () => {
       void supabase.removeChannel(channel);
     };
-  }, [experienceId, loadMessages, loadPinnedMessage]);
+  }, [experienceId, loadMessages, loadParticipants, loadPinnedMessage]);
 
   function showJoinNotificationAsk(title: string, message: string, userId: string) {
     Alert.alert(title, message, [

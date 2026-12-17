@@ -304,6 +304,16 @@ export default function ExperienceDetailScreen() {
   const safeAreaInsets = useSafeAreaInsets();
   const androidBottomInset = Platform.OS === 'android' ? safeAreaInsets.bottom : 0;
   const pageScrollRef = useRef<any>(null);
+  // Sondaggio aperto: avviso "Rispondi al sondaggio" in fondo alla chat; il tocco riporta su al sondaggio.
+  const [openPollQuestion, setOpenPollQuestion] = useState<string | null>(null);
+  const pageScrollYRef = useRef(0);
+  const pollsAnchorRef = useRef<View | null>(null);
+  const scrollToPolls = useCallback(() => {
+    pollsAnchorRef.current?.measureInWindow((_x, y) => {
+      const target = Math.max(0, pageScrollYRef.current + y - 120);
+      pageScrollRef.current?.scrollTo({ y: target, animated: true });
+    });
+  }, []);
   const chatAutoScrollDoneRef = useRef(false);
   // Riquadro chat ad altezza fissa: scorre al suo interno e si apre sull'ultimo messaggio.
   const chatScrollRef = useRef<ScrollView | null>(null);
@@ -1732,6 +1742,10 @@ export default function ExperienceDetailScreen() {
       >
         <KeyboardAwareScrollView
           ref={pageScrollRef}
+          scrollEventThrottle={100}
+          onScroll={(event) => {
+            pageScrollYRef.current = event.nativeEvent.contentOffset.y;
+          }}
           contentContainerStyle={[
             styles.container,
             showBottomBar && { paddingBottom: 110 + androidBottomInset },
@@ -2106,13 +2120,16 @@ export default function ExperienceDetailScreen() {
                     </Text>
                   ) : (
                     <View>
-                      <BajujuEventPolls
-                        activityId={String(experienceId || '')}
-                        currentUserId={String(currentUserId || '')}
-                        canSeePolls={canUseChat}
-                        canCreate={canEditExperience}
-                        refreshKey={messages.length}
-                      />
+                      <View ref={pollsAnchorRef} collapsable={false}>
+                        <BajujuEventPolls
+                          activityId={String(experienceId || '')}
+                          currentUserId={String(currentUserId || '')}
+                          canSeePolls={canUseChat}
+                          canCreate={canEditExperience}
+                          refreshKey={messages.length}
+                          onOpenPollChange={setOpenPollQuestion}
+                        />
+                      </View>
                       {!premiumChatBeforeOpen && messages.length === 0 ? (
                         <Text style={styles.emptySmallText}>Ancora nessun messaggio.</Text>
                       ) : (
@@ -2291,6 +2308,18 @@ export default function ExperienceDetailScreen() {
                           </Pressable>
                         );
                       })() : null}
+
+                      {openPollQuestion ? (
+                        <Pressable
+                          style={styles.pinnedBox}
+                          onPress={scrollToPolls}
+                          accessibilityRole="button"
+                          accessibilityLabel="Rispondi al sondaggio"
+                        >
+                          <Text style={styles.pinnedLabel}>📊 Rispondi al sondaggio</Text>
+                          <Text style={styles.pinnedText} numberOfLines={3}>{openPollQuestion}</Text>
+                        </Pressable>
+                      ) : null}
 
                       {writesAsBajuju ? (
                         <Text style={styles.emptySmallText}>{ADMIN_AS_BAJUJU_HINT}</Text>

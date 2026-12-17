@@ -39,6 +39,8 @@ type Props = {
   canCreate: boolean;
   // Cambia quando arriva un messaggio in chat: ricarica anche i voti.
   refreshKey?: number;
+  // Domanda del sondaggio aperto (null se non ce ne sono): serve all'avviso in fondo alla chat.
+  onOpenPollChange?: (question: string | null) => void;
 };
 
 const MAX_OPTIONS = 5;
@@ -51,7 +53,7 @@ function errorMessage(error: unknown) {
 }
 
 // Sondaggi nella chat evento: stesso stile dei sondaggi dei gruppi, fino a 5 risposte.
-export function BajujuEventPolls({ activityId, currentUserId, canSeePolls, canCreate, refreshKey = 0 }: Props) {
+export function BajujuEventPolls({ activityId, currentUserId, canSeePolls, canCreate, refreshKey = 0, onOpenPollChange }: Props) {
   const [polls, setPolls] = useState<PollRow[]>([]);
   const [loading, setLoading] = useState(false);
   const [voteBusyId, setVoteBusyId] = useState('');
@@ -93,6 +95,13 @@ export function BajujuEventPolls({ activityId, currentUserId, canSeePolls, canCr
   useEffect(() => {
     void loadPolls();
   }, [loadPolls, refreshKey]);
+
+  useEffect(() => {
+    const open = polls.find((poll) => !poll.closed_at);
+    onOpenPollChange?.(open ? open.question : null);
+  }, [polls, onOpenPollChange]);
+
+  useEffect(() => () => onOpenPollChange?.(null), [onOpenPollChange]);
 
   async function vote(poll: PollRow, optionIndex: number) {
     if (voteBusyId || poll.closed_at || !poll.can_vote || poll.my_vote === optionIndex) return;

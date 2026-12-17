@@ -12,6 +12,8 @@ import {
   View,
 } from 'react-native';
 
+import { router } from 'expo-router';
+
 import { supabase } from '../../lib/supabase';
 import { BAJUJU_COLORS, BAJUJU_FONTS } from '../../theme/bajujuTheme';
 import { KeyboardAwareScrollView } from '../KeyboardAwareScrollView';
@@ -43,6 +45,8 @@ type Props = {
   onOpenPollChange?: (question: string | null) => void;
 };
 
+type Voter = { user_id: string; nickname: string; option_index: number };
+
 const MAX_OPTIONS = 5;
 const QUESTION_MAX_LENGTH = 140;
 const OPTION_MAX_LENGTH = 80;
@@ -61,6 +65,34 @@ export function BajujuEventPolls({ activityId, currentUserId, canSeePolls, canCr
   const [createBusy, setCreateBusy] = useState(false);
   const [questionDraft, setQuestionDraft] = useState('');
   const [optionDrafts, setOptionDrafts] = useState<string[]>(EMPTY_OPTIONS);
+  // Chi ha creato il sondaggio (e organizzatore/admin) vede chi ha votato cosa.
+  const [votersOpenId, setVotersOpenId] = useState('');
+  const [voters, setVoters] = useState<Record<string, Voter[]>>({});
+
+  const loadVoters = useCallback(async (pollId: string) => {
+    const result = await supabase.rpc('get_activity_poll_voters' as any, { p_poll_id: pollId });
+    if (result.error) {
+      console.log('Errore votanti sondaggio:', result.error);
+      return;
+    }
+    setVoters((current) => ({
+      ...current,
+      [pollId]: ((result.data || []) as any[]).map((row) => ({
+        user_id: String(row.user_id || ''),
+        nickname: String(row.nickname || 'Utente Bajuju'),
+        option_index: Number(row.option_index),
+      })),
+    }));
+  }, []);
+
+  function toggleVoters(pollId: string) {
+    if (votersOpenId === pollId) {
+      setVotersOpenId('');
+      return;
+    }
+    setVotersOpenId(pollId);
+    void loadVoters(pollId);
+  }
 
   const loadPolls = useCallback(async () => {
     if (!activityId || !currentUserId || !canSeePolls) {
@@ -95,6 +127,11 @@ export function BajujuEventPolls({ activityId, currentUserId, canSeePolls, canCr
   useEffect(() => {
     void loadPolls();
   }, [loadPolls, refreshKey]);
+
+  // Elenco votanti aperto: si aggiorna insieme ai voti.
+  useEffect(() => {
+    if (votersOpenId) void loadVoters(votersOpenId);
+  }, [polls, votersOpenId, loadVoters]);
 
   useEffect(() => {
     const open = polls.find((poll) => !poll.closed_at);
@@ -223,9 +260,8 @@ export function BajujuEventPolls({ activityId, currentUserId, canSeePolls, canCr
               const count = poll.vote_counts[index] || 0;
               const percent = poll.total_votes > 0 ? Math.round((count / poll.total_votes) * 100) : 0;
               const selected = poll.my_vote === index;
-              return (
+              const optionButton = (
                 <Pressable
-                  key={`${poll.id}-${index}`}
                   style={[styles.option, selected && styles.optionSelected, locked && styles.optionLocked]}
                   disabled={locked}
                   onPress={() => { void vote(poll, index); }}
@@ -239,11 +275,41 @@ export function BajujuEventPolls({ activityId, currentUserId, canSeePolls, canCr
                   <Text style={[styles.optionPercent, selected && styles.optionTextSelected]}>{percent}%</Text>
                 </Pressable>
               );
+              const optionVoters = votersOpenId === poll.id ? (voters[poll.id] || []).filter((v) => v.option_index === index) : [];
+              return (
+                <View key={`${poll.id}-${index}`}>
+                  {optionButton}
+                  {votersOpenId === poll.id ? (
+                    <Text style={styles.votersLine}>
+                      {optionVoters.length === 0 ? (
+                        <Text style={styles.votersEmpty}>Nessun voto</Text>
+                      ) : optionVoters.map((voter, i) => (
+                        <Text key={voter.user_id}>
+                          {i > 0 ? ', ' : ''}
+                          <Text
+                            style={styles.voterName}
+                            onPress={() => router.push({ pathname: '/user-profile' as any, params: { userId: voter.user_id } })}
+                          >
+                            {voter.user_id === currentUserId ? 'Tu' : voter.nickname}
+                          </Text>
+                        </Text>
+                      ))}
+                    </Text>
+                  ) : null}
+                </View>
+              );
             })}
 
             <Text style={styles.pollMeta}>
               {`${poll.total_votes} ${poll.total_votes === 1 ? 'voto' : 'voti'} · ${closed ? 'chiuso' : 'aperto'}`}
             </Text>
+            {poll.can_manage && poll.total_votes > 0 ? (
+              <Pressable onPress={() => toggleVoters(poll.id)} hitSlop={8} accessibilityRole="button">
+                <Text style={styles.votersToggle}>
+                  {votersOpenId === poll.id ? 'Nascondi chi ha votato' : 'Vedi chi ha votato'}
+                </Text>
+              </Pressable>
+            ) : null}
           </View>
         );
       })}
@@ -352,6 +418,10 @@ const styles = StyleSheet.create({
   cancelButton: { minHeight: 48, marginTop: 10, borderRadius: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: BAJUJU_COLORS.palePink },
   cancelButtonText: { color: BAJUJU_COLORS.brightPink, fontFamily: BAJUJU_FONTS.bold, fontSize: 14 },
   disabled: { opacity: 0.5 },
+  votersLine: { marginTop: -3, marginBottom: 8, paddingHorizontal: 6, color: BAJUJU_COLORS.plum, fontFamily: BAJUJU_FONTS.regular, fontSize: 13, lineHeight: 18 },
+  voterName: { color: BAJUJU_COLORS.plum, fontFamily: BAJUJU_FONTS.semiBold },
+  votersEmpty: { color: BAJUJU_COLORS.muted },
+  votersToggle: { marginTop: 8, color: BAJUJU_COLORS.brightPink, fontFamily: BAJUJU_FONTS.bold, fontSize: 13, textDecorationLine: 'underline' },
   createButton: { minHeight: 42, alignSelf: 'flex-start', paddingHorizontal: 16, borderRadius: 21, flexDirection: 'row', alignItems: 'center', gap: 7, backgroundColor: BAJUJU_COLORS.palePink },
   createButtonText: { color: BAJUJU_COLORS.brightPink, fontFamily: BAJUJU_FONTS.bold, fontSize: 14 },
 });

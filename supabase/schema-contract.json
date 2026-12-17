@@ -597,6 +597,7 @@
     "create_activity_poll",
     "get_activity_polls",
     "manage_activity_poll",
-    "vote_activity_poll"
+    "vote_activity_poll",
+    "get_activity_poll_voters"
   ]
 }

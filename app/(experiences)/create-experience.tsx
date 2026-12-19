@@ -22,7 +22,8 @@ import { buildMeetingPlace } from '../../src/utils/meetingPlace';
 import { BajujuBottomNav } from '../../src/components/navigation/BajujuBottomNav';
 import { BajujuActionBar, BajujuButton } from '../../src/components/BajujuActionBar';
 import { BajujuProfileButton } from '../../src/components/navigation/BajujuProfileButton';
-import { EXPERIENCE_CREATION_CATEGORIES, categoryAllowsWalkTogether } from '../../src/constants/experienceCategories';
+import { EXPERIENCE_CREATION_CATEGORIES, categoryAllowsBringList, categoryAllowsWalkTogether } from '../../src/constants/experienceCategories';
+import { setBringListEnabled } from '../../src/lib/bringList';
 import { setWalkTogetherEnabled } from '../../src/lib/walkTogether';
 import {
   BajujuGroupCard,
@@ -199,6 +200,7 @@ export default function CreateExperienceScreen() {
   const [maxAge, setMaxAge] = useState('80');
   const [budgetAmount, setBudgetAmount] = useState('');
   const [walkTogether, setWalkTogether] = useState(false);
+  const [bringList, setBringList] = useState(false);
   const [photoUri, setPhotoUri] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   // Solo gli admin vedono anche il tasto "Crea evento premium".
@@ -246,6 +248,7 @@ export default function CreateExperienceScreen() {
   const formattedSelectedTime = cleanTime ? `${hour}:${minute}` : 'Scegli';
   const needsBudget = category === 'Gita';
   const canWalkTogether = categoryAllowsWalkTogether(category);
+  const canBringList = categoryAllowsBringList(category);
   const cleanMaxParticipants = Number(maxParticipants || '0');
   const cleanBudgetAmount = budgetAmount ? Number(budgetAmount) : null;
   const maxParticipantsIsValid = Number.isInteger(cleanMaxParticipants) && cleanMaxParticipants >= 1 && cleanMaxParticipants <= 99;
@@ -445,6 +448,7 @@ export default function CreateExperienceScreen() {
       let groupNotificationWarning = '';
       let premiumWarning = '';
       let walkWarning = '';
+      let bringWarning = '';
 
       // "Vediamoci in cammino": l'organizzatore lo accende solo per questo evento.
       if (canWalkTogether && walkTogether && result.data?.id) {
@@ -452,6 +456,15 @@ export default function CreateExperienceScreen() {
           await setWalkTogetherEnabled(String(result.data.id), true);
         } catch (error: unknown) {
           walkWarning = error instanceof Error ? error.message : 'Non sono riuscito ad attivarlo.';
+        }
+      }
+
+      // Lista della spesa (chi porta cosa): solo per le cene, se l'organizzatore dice Sì.
+      if (canBringList && bringList && result.data?.id) {
+        try {
+          await setBringListEnabled(String(result.data.id), true);
+        } catch (error: unknown) {
+          bringWarning = error instanceof Error ? error.message : 'Non sono riuscito ad attivarla.';
         }
       }
 
@@ -524,6 +537,7 @@ export default function CreateExperienceScreen() {
       setMaxAge('80');
       setBudgetAmount('');
       setWalkTogether(false);
+      setBringList(false);
       setPhotoUri(null);
       setSelectedGroupIds([]);
       setSelectedLocation(null);
@@ -533,6 +547,7 @@ export default function CreateExperienceScreen() {
         groupNotificationWarning ? `Gruppi: ${groupNotificationWarning}` : '',
         premiumWarning ? `Premium: ${premiumWarning}` : '',
         walkWarning ? `Vediamoci in cammino: ${walkWarning}` : '',
+        bringWarning ? `Lista della spesa: ${bringWarning}` : '',
       ].filter(Boolean);
 
       Alert.alert(
@@ -663,6 +678,34 @@ export default function CreateExperienceScreen() {
               </View>
               <Text style={styles.helper}>
                 Il giorno dell’evento chi partecipa preme “Sono qui” e vede a che distanza sono gli altri. Funziona con l’app aperta.
+              </Text>
+            </>
+          ) : null}
+
+          {canBringList ? (
+            <>
+              <Text style={styles.label}>Vuoi attivare la lista della spesa?</Text>
+              <View style={styles.segment}>
+                {[
+                  { value: false, label: 'No' },
+                  { value: true, label: 'Sì' },
+                ].map((option) => {
+                  const selected = bringList === option.value;
+                  return (
+                    <Pressable
+                      key={option.label}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected }}
+                      style={[styles.segmentButton, selected && styles.segmentButtonSelected]}
+                      onPress={() => setBringList(option.value)}
+                    >
+                      <Text style={[styles.segmentText, selected && styles.segmentTextSelected]}>{option.label}</Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+              <Text style={styles.helper}>
+                Nella pagina dell’evento ognuno scrive cosa porta alla cena. Puoi attivarla anche dopo.
               </Text>
             </>
           ) : null}

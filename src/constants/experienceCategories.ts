@@ -118,3 +118,10 @@ export const WALK_TOGETHER_CATEGORIES = ['Camminata', 'Trekking', 'Gita', 'Sport
 export function categoryAllowsWalkTogether(value: string | null | undefined) {
   return WALK_TOGETHER_CATEGORIES.includes(normalizeExperienceCategory(value));
 }
+
+// "Lista della spesa" (chi porta cosa) si può accendere solo per queste categorie.
+export const BRING_LIST_CATEGORIES = ['Cena'];
+
+export function categoryAllowsBringList(value: string | null | undefined) {
+  return BRING_LIST_CATEGORIES.includes(normalizeExperienceCategory(value));
+}

@@ -32,7 +32,7 @@ import {
 } from '../../src/lib/bajujuLocations';
 import { shareBajujuExperience } from '../../src/utils/shareBajuju';
 import { addToGoogleCalendar } from '../../src/utils/googleCalendar';
-import { categoryAllowsWalkTogether, getExperienceCategoryIcon, normalizeExperienceCategory } from '@/constants/experienceCategories';
+import { categoryAllowsBringList, categoryAllowsWalkTogether, getExperienceCategoryIcon, normalizeExperienceCategory } from '@/constants/experienceCategories';
 import { sendBajujuPushNotification } from '../../src/utils/bajujuNotifications';
 import { enableBajujuNotificationsFromPrompt, shouldAskBajujuNotificationsAfterJoin } from '../../src/utils/bajujuNotificationPrompt';
 import { BAJUJU_COLORS, BAJUJU_FONTS, BAJUJU_SHADOW } from '../../src/theme/bajujuTheme';
@@ -56,6 +56,7 @@ import { BajujuLeaveEventModal } from '../../src/components/experiences/BajujuLe
 import { BajujuWalkTogetherCard } from '../../src/components/experiences/BajujuWalkTogetherCard';
 import { BajujuRemoveParticipantModal } from '../../src/components/experiences/BajujuRemoveParticipantModal';
 import { BajujuEventPolls } from '../../src/components/experiences/BajujuEventPolls';
+import { BajujuBringList } from '../../src/components/experiences/BajujuBringList';
 import { ADMIN_AS_BAJUJU_HINT, sendChatAsBajuju, sendVoiceAsBajuju } from '../../src/utils/sendChatAsBajuju';
 import { BajujuChatVoiceButton, BajujuChatVoiceMessage } from '../../src/components/chat/BajujuChatVoice';
 import { CHAT_VOICE_PLACEHOLDER, chatVoiceCaption } from '../../src/lib/bajujuChatVoice';
@@ -2090,6 +2091,14 @@ export default function ExperienceDetailScreen() {
                       </View>
                     ) : null}
                   </View>
+                ) : null}
+
+                {canUseChat && currentUserId && experienceId && categoryAllowsBringList(experience.category) ? (
+                  <BajujuBringList
+                    activityId={String(experienceId)}
+                    currentUserId={String(currentUserId)}
+                    refreshKey={messages.length}
+                  />
                 ) : null}
 
                 <View style={styles.tabs}>

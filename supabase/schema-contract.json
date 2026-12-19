@@ -512,6 +512,11 @@
       "user_id",
       "item",
       "created_at"
+    ],
+    "activity_bring_removed": [
+      "item_id",
+      "removed_by",
+      "removed_at"
     ]
   },
   "functions": [
@@ -615,6 +620,6 @@
     "get_activity_bring_list",
     "set_activity_bring_list",
     "add_activity_bring_item",
-    "delete_activity_bring_item"
+    "remove_activity_bring_item"
   ]
 }

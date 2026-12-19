@@ -137,34 +137,9 @@ begin
 end;
 $$;
 
--- Toglie una riga: la propria, oppure qualsiasi se organizzatore o admin.
-create or replace function public.delete_activity_bring_item(p_item_id uuid)
-returns void
-language plpgsql
-security definer
-set search_path = public, pg_temp
-as $$
-declare
-  v_row public.activity_bring_items%rowtype;
-  v_creator uuid;
-begin
-  select * into v_row from public.activity_bring_items bi where bi.id = p_item_id;
-  if not found then
-    return;
-  end if;
-  select a.creator_id into v_creator from public.activities a where a.id = v_row.activity_id;
-  if auth.uid() is null or not (v_row.user_id = auth.uid() or v_creator = auth.uid() or public.is_current_user_admin()) then
-    raise exception 'Puoi togliere solo quello che hai scritto tu.';
-  end if;
-  delete from public.activity_bring_items bi where bi.id = p_item_id;
-end;
-$$;
-
 revoke all on function public.get_activity_bring_list(uuid) from public, anon;
 revoke all on function public.set_activity_bring_list(uuid, boolean) from public, anon;
 revoke all on function public.add_activity_bring_item(uuid, text) from public, anon;
-revoke all on function public.delete_activity_bring_item(uuid) from public, anon;
 grant execute on function public.get_activity_bring_list(uuid) to authenticated;
 grant execute on function public.set_activity_bring_list(uuid, boolean) to authenticated;
 grant execute on function public.add_activity_bring_item(uuid, text) to authenticated;
-grant execute on function public.delete_activity_bring_item(uuid) to authenticated;

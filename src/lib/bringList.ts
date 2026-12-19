@@ -54,6 +54,6 @@ export async function addBringItem(activityId: string, item: string) {
 }
 
 export async function deleteBringItem(itemId: string) {
-  const { error } = await supabase.rpc('delete_activity_bring_item' as any, { p_item_id: itemId });
+  const { error } = await supabase.rpc('remove_activity_bring_item' as any, { p_item_id: itemId });
   if (error) throw errorText(error, 'Non sono riuscito a toglierlo.');
 }

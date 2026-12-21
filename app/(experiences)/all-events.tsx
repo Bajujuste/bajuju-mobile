@@ -237,7 +237,7 @@ export default function AllEventsScreen() {
           normalizeExperienceCategory(row.category),
           row.city,
           row.province,
-          organizerNames[String(row.creator_id || '')],
+          organizerNames[String(row.id || '')],
         ].filter(Boolean).join(' '));
         return searchWords.every((word) => haystack.includes(word));
       })
@@ -384,7 +384,7 @@ export default function AllEventsScreen() {
         renderItem={({ item }) => {
           const id = String(item.id || '');
           const title = item.title || 'Esperienza Bajuju';
-          const organizerName = organizerNames[String(item.creator_id || '')] || '';
+          const organizerName = organizerNames[String(item.id || '')] || '';
           const place = item.city || item.province || 'Luogo da definire';
           return (
             <View style={styles.posterWrap}>

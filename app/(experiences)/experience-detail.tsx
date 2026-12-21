@@ -62,6 +62,7 @@ import { BajujuChatVoiceButton, BajujuChatVoiceMessage } from '../../src/compone
 import { CHAT_VOICE_PLACEHOLDER, chatVoiceCaption } from '../../src/lib/bajujuChatVoice';
 import { effectiveAdminAsync } from '../../src/lib/adminViewMode';
 import { savePendingEventLink } from '../../src/lib/pendingEventLink';
+import { loadEventGroupNames } from '../../src/lib/eventCards';
 import { meetingPlaceOneLine, splitMeetingPlace } from '../../src/utils/meetingPlace';
 
 const bajujuLogo = require('../../assets/brand/bajuju-logo.png');
@@ -438,6 +439,16 @@ export default function ExperienceDetailScreen() {
     let alive = true;
     void loadPromotedEventIds().then((ids) => { if (alive) setIsPromoted(Boolean(experienceId && ids.has(String(experienceId)))); });
     void loadPremiumFullFeatureEventIds().then((ids) => { if (alive) setPromotedFullFeatures(Boolean(experienceId && ids.has(String(experienceId)))); });
+    return () => { alive = false; };
+  }, [experienceId]);
+  // Evento creato da un gruppo: come organizzatore si mostra il nome del gruppo.
+  const [groupOrganizerName, setGroupOrganizerName] = useState('');
+  useEffect(() => {
+    let alive = true;
+    if (!experienceId) return;
+    void loadEventGroupNames([String(experienceId)])
+      .then((names) => { if (alive) setGroupOrganizerName(names[String(experienceId)] || ''); })
+      .catch(() => undefined);
     return () => { alive = false; };
   }, [experienceId]);
   const promotedRestricted = isPromoted && !promotedFullFeatures;
@@ -1610,7 +1621,7 @@ export default function ExperienceDetailScreen() {
   const creatorIndex = displayedParticipants.findIndex(
     (participant) => String(participant.user_id || '') === creatorId
   );
-  const organizerName = creatorIndex >= 0 ? profileName(profiles[creatorId], creatorIndex) : '';
+  const organizerName = groupOrganizerName || (creatorIndex >= 0 ? profileName(profiles[creatorId], creatorIndex) : '');
   const freeSpots = maxParticipants > 0 ? Math.max(maxParticipants - participantCount, 0) : null;
   const description = experience?.description || 'Descrizione non ancora disponibile.';
   const showBottomBar = !!experience && !loading && !errorMessage && !chatFocused;

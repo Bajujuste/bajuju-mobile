@@ -103,6 +103,12 @@ function categoryToDatabaseValue(value: string) {
       return 'fotografia';
     case 'Libri':
       return 'libri';
+    case 'Serata':
+      return 'serata';
+    case 'Online':
+      return 'online';
+    case 'Benessere':
+      return 'benessere';
     case 'Altro':
     default:
       return 'altro';

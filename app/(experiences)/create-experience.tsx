@@ -70,6 +70,9 @@ function categoryToDatabaseValue(value: string) {
     case 'Viaggi': return 'viaggi';
     case 'Fotografia': return 'fotografia';
     case 'Libri': return 'libri';
+    case 'Serata': return 'serata';
+    case 'Online': return 'online';
+    case 'Benessere': return 'benessere';
     case 'Altro': return 'altro';
     default: return 'altro';
   }

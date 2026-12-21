@@ -17,6 +17,9 @@ export const EXPERIENCE_CATEGORIES = [
   'Viaggi',
   'Fotografia',
   'Libri',
+  'Serata',
+  'Online',
+  'Benessere',
   'Altro',
 ];
 
@@ -38,6 +41,9 @@ export const EXPERIENCE_CREATION_CATEGORIES = [
   'Viaggi',
   'Fotografia',
   'Libri',
+  'Serata',
+  'Online',
+  'Benessere',
   'Altro',
 ];
 
@@ -46,6 +52,10 @@ export function normalizeExperienceCategory(value: string | null | undefined) {
 
   if (!clean) return 'Altro';
 
+  // Categorie aggiunte il 21/12/2026: controllate per prime ("serata" non deve finire in Feste e serate).
+  if (clean === 'serata') return 'Serata';
+  if (clean === 'online') return 'Online';
+  if (clean.includes('benessere')) return 'Benessere';
   // Categorie aggiunte a dicembre 2026: controllate per prime per non finire in Gita o Altro.
   if (clean.includes('ballo')) return 'Ballo';
   if (clean.includes('feste') || clean.includes('serate')) return 'Feste e serate';
@@ -107,6 +117,12 @@ export function getExperienceCategoryIcon(value: string | null | undefined) {
       return '📷';
     case 'Libri':
       return '📚';
+    case 'Serata':
+      return '🌙';
+    case 'Online':
+      return '💻';
+    case 'Benessere':
+      return '🧘';
     default:
       return '✨';
   }

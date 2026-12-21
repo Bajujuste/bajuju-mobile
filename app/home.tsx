@@ -285,12 +285,7 @@ export default function HomeScreen() {
         if (active) setNearbyExperiences(events);
         // "Organizzato da …" arriva subito dopo, senza rallentare la comparsa delle schede.
         const shownIds = new Set(events.map((event) => event.id));
-        const organizerNames = await loadEventOrganizerNames((result.data || []).filter((row: any) => shownIds.has(String(row.id)))).catch(() => ({} as Record<string, string>));
-        const organizerByEvent: Record<string, string> = {};
-        (result.data || []).forEach((row: any) => {
-          const name = organizerNames[String(row.creator_id || '')];
-          if (name && shownIds.has(String(row.id))) organizerByEvent[String(row.id)] = name;
-        });
+        const organizerByEvent = await loadEventOrganizerNames((result.data || []).filter((row: any) => shownIds.has(String(row.id)))).catch(() => ({} as Record<string, string>));
         // Quante persone partecipano (organizzatore compreso), come in "Tutti gli eventi".
         const peopleByEvent: Record<string, Set<string>> = {};
         (result.data || []).forEach((row: any) => {

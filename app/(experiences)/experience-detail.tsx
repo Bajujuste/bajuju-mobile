@@ -995,13 +995,20 @@ export default function ExperienceDetailScreen() {
           });
         }
         const requestText = data?.notified === true
-          ? 'Abbiamo chiesto all’organizzatore l’autorizzazione per la tua iscrizione.'
+          ? (approvalRequired
+            ? 'Abbiamo chiesto all’organizzatore l’autorizzazione per la tua iscrizione.'
+            : 'La tua richiesta è stata inviata. Entrerai nell’evento appena l’organizzatore ti accetta.')
           : 'L’organizzatore vedrà la tua richiesta direttamente dentro l’esperienza.';
+        // Evento a ingresso libero ma il server ha messo la persona in attesa (blacklist
+        // dell'organizzatore): avviso chiaro senza rivelare il motivo.
+        const requestTitle = data?.notified === true && !approvalRequired
+          ? 'Devi attendere l’ok dell’organizzatore'
+          : 'Richiesta inviata';
         // Solo a chi non ha le notifiche attive: un unico avviso con il tasto per attivarle.
         if (await shouldAskBajujuNotificationsAfterJoin(currentUserId)) {
-          showJoinNotificationAsk('Richiesta inviata', `${requestText}\n\nAttiva le notifiche per sapere subito quando ti accettano.`, currentUserId);
+          showJoinNotificationAsk(requestTitle, `${requestText}\n\nAttiva le notifiche per sapere subito quando ti accettano.`, currentUserId);
         } else {
-          Alert.alert('Richiesta inviata', requestText);
+          Alert.alert(requestTitle, requestText);
         }
         return;
       }
@@ -2545,7 +2552,7 @@ export default function ExperienceDetailScreen() {
             ) : joinState === 'pending' ? (
               <>
                 <View style={styles.statusPill}>
-                  <Text style={styles.statusPillText}>Richiesta inviata</Text>
+                  <Text style={styles.statusPillText}>{approvalRequired ? 'Richiesta inviata' : 'Attendi l’ok dell’organizzatore'}</Text>
                 </View>
                 <Pressable
                   style={[styles.secondaryButton, joining && styles.buttonDisabled]}

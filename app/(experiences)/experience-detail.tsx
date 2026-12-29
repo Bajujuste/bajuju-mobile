@@ -119,6 +119,17 @@ type ActivityJoinRequest = {
   requested_at?: string | null;
 };
 
+// Persona in lista d'attesa (visibile solo all'organizzatore e agli admin).
+type ActivityWaitlistEntry = {
+  user_id?: string | null;
+  nickname?: string | null;
+  avatar_url?: string | null;
+  age_range?: string | null;
+  gender?: string | null;
+  origin?: string | null;
+  joined_at?: string | null;
+};
+
 type ProfileRow = {
   id?: string;
   user_id?: string;
@@ -371,6 +382,9 @@ export default function ExperienceDetailScreen() {
   const [joinState, setJoinState] = useState<ActivityJoinState>('none');
   const [joinRequests, setJoinRequests] = useState<ActivityJoinRequest[]>([]);
   const [requestsOpen, setRequestsOpen] = useState(false);
+  const [waitlistEntries, setWaitlistEntries] = useState<ActivityWaitlistEntry[]>([]);
+  const [waitlistOpen, setWaitlistOpen] = useState(false);
+  const [waitlistBusyUserId, setWaitlistBusyUserId] = useState('');
   const [reviewBusyUserId, setReviewBusyUserId] = useState('');
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [needsLogin, setNeedsLogin] = useState(false);
@@ -669,6 +683,7 @@ export default function ExperienceDetailScreen() {
     if (!userId) {
       setJoinState('none');
       setJoinRequests([]);
+      setWaitlistEntries([]);
       return;
     }
 
@@ -676,12 +691,25 @@ export default function ExperienceDetailScreen() {
     // Gli admin gestiscono le richieste di qualsiasi evento, senza diventare organizzatori visibili.
     const canManageRequests = organizerId === userId || isAdmin;
 
-    const [stateResult, requestsResult] = await Promise.all([
+    const [stateResult, requestsResult, waitlistResult] = await Promise.all([
       supabase.rpc('get_activity_join_state' as any, { p_activity_id: activityId }),
       canManageRequests
         ? supabase.rpc('get_activity_join_requests' as any, { p_activity_id: activityId })
         : Promise.resolve({ data: [], error: null } as any),
+      canManageRequests
+        ? supabase.rpc('get_activity_waitlist' as any, { p_activity_id: activityId })
+        : Promise.resolve({ data: [], error: null } as any),
     ]);
+
+    if (!waitlistResult.error && Array.isArray(waitlistResult.data)) {
+      setWaitlistEntries(await withLocationIdentity(waitlistResult.data as ActivityWaitlistEntry[], {
+        idKey: 'user_id',
+        nameKeys: ['nickname'],
+        avatarKey: 'avatar_url',
+      }));
+    } else {
+      setWaitlistEntries([]);
+    }
 
     if (!stateResult.error) {
       setJoinState(String(stateResult.data || 'none') as ActivityJoinState);
@@ -820,6 +848,12 @@ export default function ExperienceDetailScreen() {
   }, [joinRequests.length, requestedSection]);
 
   useEffect(() => {
+    if (requestedSection === 'waitlist' && waitlistEntries.length > 0) {
+      setWaitlistOpen(true);
+    }
+  }, [waitlistEntries.length, requestedSection]);
+
+  useEffect(() => {
     if (!experienceId) return;
 
     // Nome univoco per istanza: supabase.channel() riusa un canale con lo stesso nome ancora aperto
@@ -900,7 +934,7 @@ export default function ExperienceDetailScreen() {
       return;
     }
 
-    if (isFull && !approvalRequired) {
+    if (isFull) {
       router.push({
         pathname: '/experience-waitlist' as any,
         params: { id: experienceId },
@@ -1063,6 +1097,55 @@ export default function ExperienceDetailScreen() {
       );
     } finally {
       setJoining(false);
+    }
+  }
+
+  // Organizzatore/admin fa entrare (o toglie) una persona dalla lista d'attesa.
+  // Se l'evento è pieno, il database aumenta di 1 i posti in automatico.
+  async function reviewWaitlistEntry(entryUserId: string, accept: boolean) {
+    if (!experienceId || !currentUserId || !canManageJoinRequests || !entryUserId || waitlistBusyUserId) return;
+
+    setWaitlistBusyUserId(entryUserId);
+    try {
+      const result = await supabase.rpc('review_activity_waitlist' as any, {
+        p_activity_id: experienceId,
+        p_user_id: entryUserId,
+        p_accept: accept,
+      });
+      if (result.error) throw result.error;
+      const data = (result.data || {}) as any;
+
+      if (accept && data?.capacityRaised && Number(data?.maxParticipants) > 0) {
+        const newMax = Number(data.maxParticipants);
+        setExperience((current) => (current ? ({ ...current, max_participants: newMax } as ActivityRow) : current));
+      }
+
+      const refreshed = await supabase.from('activities').select('*').eq('id', experienceId).maybeSingle();
+      const latestExperience = (!refreshed.error && refreshed.data ? (refreshed.data as ActivityRow) : experience);
+      if (!refreshed.error && refreshed.data) setExperience(refreshed.data as ActivityRow);
+
+      await Promise.all([
+        loadParticipants(experienceId, latestExperience),
+        loadJoinApprovalState(experienceId, currentUserId, latestExperience, isCurrentUserAdmin),
+      ]);
+
+      if (accept && data?.capacityRaised) {
+        Alert.alert('Fatto', `Persona aggiunta. I posti sono saliti a ${Number(data?.maxParticipants) || 'uno in più'}.`);
+      }
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : String((error as any)?.message || error || '');
+      if (message.includes('BAJUJU_PROFILE_AGE_REQUIRED')) {
+        Alert.alert('Età mancante', 'Questo utente deve inserire la sua età precisa prima di poter essere accettato.');
+      } else if (message.includes('BAJUJU_AGE_RESTRICTED')) {
+        Alert.alert('Fuori fascia', 'Questo utente non rientra nella fascia d’età impostata per l’evento.');
+      } else if (message.includes('BAJUJU_WAITLIST_NOT_FOUND')) {
+        Alert.alert('Lista d’attesa', 'Questa persona non è più in lista d’attesa.');
+        void loadJoinApprovalState(experienceId, currentUserId, experience, isCurrentUserAdmin);
+      } else {
+        Alert.alert('Errore', message || 'Non sono riuscito a gestire la lista d’attesa.');
+      }
+    } finally {
+      setWaitlistBusyUserId('');
     }
   }
 
@@ -2111,6 +2194,91 @@ export default function ExperienceDetailScreen() {
                   </View>
                 ) : null}
 
+                {canManageJoinRequests && waitlistEntries.length > 0 ? (
+                  <View style={styles.requestsCard}>
+                    <Pressable
+                      style={styles.requestsHeader}
+                      onPress={() => setWaitlistOpen((current) => !current)}
+                    >
+                      <Text style={styles.requestsTitle}>
+                        {waitlistEntries.length === 1 ? '1 persona in lista d’attesa' : `${waitlistEntries.length} persone in lista d’attesa`}
+                      </Text>
+                      <Ionicons
+                        name={waitlistOpen ? 'chevron-up' : 'chevron-down'}
+                        size={18}
+                        color={BAJUJU_COLORS.plum}
+                      />
+                    </Pressable>
+
+                    {waitlistOpen ? (
+                      <View style={styles.requestsList}>
+                        {isFull ? (
+                          <Text style={styles.requestMeta}>
+                            L’evento è pieno: se accetti qualcuno, i posti aumentano di 1.
+                          </Text>
+                        ) : null}
+                        {waitlistEntries.map((entry, index) => {
+                          const entryUserId = String(entry.user_id || '').trim();
+                          const avatarUrl = String(entry.avatar_url || '').trim();
+                          const entryBusy = waitlistBusyUserId === entryUserId;
+                          const openProfile = () => {
+                            if (!entryUserId) return;
+                            router.push({ pathname: '/user-profile' as any, params: { userId: entryUserId } });
+                          };
+                          return (
+                            <View
+                              key={entryUserId || String(index)}
+                              style={[styles.requestRow, (index > 0 || isFull) && styles.requestBorder]}
+                            >
+                              <Pressable onPress={openProfile}>
+                                <BajujuAdminRing size={44} isAdmin={adminIds.has(entryUserId)} userId={entryUserId}>
+                                  <Image
+                                    source={avatarUrl ? { uri: avatarUrl } : bajujuLogo}
+                                    style={styles.requestAvatar}
+                                    resizeMode="cover"
+                                  />
+                                </BajujuAdminRing>
+                              </Pressable>
+
+                              <View style={styles.requestMain}>
+                                <Pressable disabled={!entryUserId} onPress={openProfile}>
+                                  <Text style={styles.requestName}>
+                                    {`${index + 1}. ${entry.nickname || 'Utente Bajuju'}`}
+                                  </Text>
+                                  <Text style={styles.requestMeta}>
+                                    {[
+                                      entry.gender || '',
+                                      entry.age_range ? `${entry.age_range} anni` : '',
+                                      entry.origin || '',
+                                    ].filter(Boolean).join(' · ') || 'Apri il profilo per vedere i dettagli'}
+                                  </Text>
+                                </Pressable>
+
+                                <View style={styles.requestActions}>
+                                  <Pressable
+                                    style={[styles.rejectRequestButton, entryBusy && styles.buttonDisabled]}
+                                    disabled={entryBusy}
+                                    onPress={() => { void reviewWaitlistEntry(entryUserId, false); }}
+                                  >
+                                    <Text style={styles.rejectRequestText}>Rifiuta</Text>
+                                  </Pressable>
+                                  <Pressable
+                                    style={[styles.acceptRequestButton, entryBusy && styles.buttonDisabled]}
+                                    disabled={entryBusy}
+                                    onPress={() => { void reviewWaitlistEntry(entryUserId, true); }}
+                                  >
+                                    <Text style={styles.acceptRequestText}>{entryBusy ? '...' : 'Accetta'}</Text>
+                                  </Pressable>
+                                </View>
+                              </View>
+                            </View>
+                          );
+                        })}
+                      </View>
+                    ) : null}
+                  </View>
+                ) : null}
+
                 {canUseChat && currentUserId && experienceId && categoryAllowsBringList(experience.category) ? (
                   <BajujuBringList
                     activityId={String(experienceId)}
@@ -2577,7 +2745,7 @@ export default function ExperienceDetailScreen() {
                   </View>
                 )}
 
-                {isFull && !approvalRequired ? (
+                {isFull ? (
                   <Pressable
                     style={styles.primaryButton}
                     onPress={() =>

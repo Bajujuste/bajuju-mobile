@@ -171,7 +171,7 @@ export default function ExperienceWaitlistScreen() {
         position: Number(data?.position || 0),
       });
 
-      Alert.alert('Sei in lista', `Sei in posizione ${Number(data?.position || 1)}. Ti avviseremo quando si libera un posto.`);
+      Alert.alert('Sei in lista', `Sei in posizione ${Number(data?.position || 1)}. L’organizzatore vede la lista d’attesa e può farti entrare: ti arriverà una notifica.`);
       await loadAll();
     } catch (error: unknown) {
       Alert.alert('Errore', error instanceof Error ? error.message : 'Non sono riuscito ad aggiungerti alla lista d’attesa.');
@@ -205,7 +205,7 @@ export default function ExperienceWaitlistScreen() {
     setWorking(true);
 
     try {
-      const result = await supabase.rpc('join_standard_activity' as any, {
+      const result = await supabase.rpc('request_activity_join' as any, {
         p_activity_id: activityId,
       });
 
@@ -215,7 +215,7 @@ export default function ExperienceWaitlistScreen() {
       if (data?.ok !== true) {
         const reason = String(data?.reason || '');
         if (reason === 'FULL') {
-          Alert.alert('Esperienza al completo', 'Il posto è stato occupato. Resti in lista d’attesa.');
+          Alert.alert('Esperienza al completo', 'Il posto è stato occupato. Puoi entrare in lista d’attesa.');
         } else if (reason === 'RESERVED') {
           Alert.alert('Posto riservato', 'Il posto libero è temporaneamente riservato a chi è prima in lista d’attesa.');
         } else if (reason === 'PROFILE_AGE_REQUIRED') {
@@ -322,7 +322,7 @@ export default function ExperienceWaitlistScreen() {
             <View style={styles.noticeBox}>
               <Text style={styles.noticeTitle}>Sei in lista</Text>
               <Text style={styles.positionText}>Posizione {Number(waitlist.position || 1)}</Text>
-              <Text style={styles.infoText}>Ti avviseremo automaticamente quando si libera un posto.</Text>
+              <Text style={styles.infoText}>L’organizzatore vede la lista d’attesa e può farti entrare: ti arriverà una notifica.</Text>
               <Pressable style={styles.secondaryButton} onPress={leaveWaitlist} disabled={working}>
                 <Text style={styles.secondaryButtonText}>{working ? 'Aggiornamento…' : 'Esci dalla lista'}</Text>
               </Pressable>
@@ -330,7 +330,7 @@ export default function ExperienceWaitlistScreen() {
           ) : isFull ? (
             <View style={styles.noticeBox}>
               <Text style={styles.noticeTitle}>Esperienza al completo</Text>
-              <Text style={styles.infoText}>{participantCount}/{maxParticipants} partecipanti. Entra in lista e ti avvisiamo appena si libera un posto.</Text>
+              <Text style={styles.infoText}>{participantCount}/{maxParticipants} partecipanti. Entra in lista d’attesa: l’organizzatore lo saprà subito e potrà farti entrare.</Text>
               <Pressable style={styles.mainButton} onPress={joinWaitlist} disabled={working}>
                 <Text style={styles.mainButtonText}>{working ? 'Inserimento…' : 'Entra in lista d’attesa'}</Text>
               </Pressable>

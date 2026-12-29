@@ -57,6 +57,7 @@ function notificationIcon(type: string) {
     case 'experience_cancelled': return '❌';
     case 'experience_reminder': return '⏰';
     case 'waitlist_spot_available': return '🎟️';
+    case 'waitlist_join_organizer': return '⏳';
     case 'location_activated': return '🏠';
     case 'location_new_event': return '🏠';
     case 'location_request': return '🏠';

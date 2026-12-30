@@ -1,5 +1,120 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 
+// --- Nuovo tentativo automatico se il servizio push di Expo è momentaneamente fuori uso (2026-12-30) ---
+// Si riprova SOLO quando Expo risponde 429 o 5xx: in quel caso la richiesta non è stata accettata,
+// quindi nessuno riceve la stessa notifica due volte. Errori di rete (esito sconosciuto) non si ripetono.
+// I tentativi girano dopo la risposta all'app (EdgeRuntime.waitUntil), così l'app non resta in attesa.
+type ExpoRetryRow = { userId: string; token: string; message: Record<string, unknown> };
+// deno-lint-ignore no-explicit-any
+type RetrySupabase = any;
+
+const EXPO_RETRY_DELAYS_MS = [5_000, 20_000, 60_000];
+
+function isTemporaryExpoFailure(status: number) {
+  return status === 429 || (status >= 500 && status <= 599);
+}
+
+function runAfterResponse(task: Promise<unknown>) {
+  // deno-lint-ignore no-explicit-any
+  const runtime = (globalThis as any).EdgeRuntime;
+  if (runtime && typeof runtime.waitUntil === 'function') {
+    runtime.waitUntil(task);
+    return true;
+  }
+  return false;
+}
+
+async function retryExpoPushLater(
+  supabase: RetrySupabase,
+  rows: ExpoRetryRow[],
+  logIdsByUser: Map<string, string>,
+  firstStatus: number,
+  stillWanted?: () => Promise<boolean>,
+) {
+  let pending = rows;
+  let lastStatus = firstStatus;
+  let attempts = 1;
+  let noLongerWanted = false;
+  const delivered = new Set<string>();
+  const rejected = new Map<string, string>();
+
+  for (const delay of EXPO_RETRY_DELAYS_MS) {
+    if (pending.length === 0) break;
+    await new Promise((resolve) => setTimeout(resolve, delay));
+
+    if (stillWanted) {
+      const wanted = await stillWanted().catch(() => true);
+      if (!wanted) {
+        noLongerWanted = true;
+        break;
+      }
+    }
+
+    attempts += 1;
+    const next: ExpoRetryRow[] = [];
+    for (let start = 0; start < pending.length; start += 100) {
+      const chunk = pending.slice(start, start + 100);
+      let status = 0;
+      // deno-lint-ignore no-explicit-any
+      let json: any = null;
+      try {
+        const response = await fetch('https://exp.host/--/api/v2/push/send', {
+          method: 'POST',
+          headers: {
+            Accept: 'application/json',
+            'Accept-encoding': 'gzip, deflate',
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify(chunk.map((row) => row.message)),
+        });
+        status = response.status;
+        json = await response.json().catch(() => null);
+      } catch {
+        status = 0;
+      }
+
+      if (status >= 200 && status < 300) {
+        const tickets = Array.isArray(json?.data) ? json.data : [];
+        chunk.forEach((row, index) => {
+          const ticket = tickets[index];
+          if (!ticket || ticket.status === 'ok') {
+            delivered.add(row.userId);
+            return;
+          }
+          rejected.set(row.userId, String(ticket?.details?.error || ticket?.message || 'Push rifiutata da Expo'));
+          if (ticket?.details?.error === 'DeviceNotRegistered') {
+            void supabase.from('push_tokens').update({ is_active: false }).eq('expo_push_token', row.token);
+          }
+        });
+      } else if (isTemporaryExpoFailure(status)) {
+        lastStatus = status;
+        next.push(...chunk);
+      } else {
+        chunk.forEach((row) => rejected.set(row.userId, `Expo push HTTP ${status} (nuovo tentativo)`));
+      }
+    }
+    pending = next;
+  }
+
+  const userIds = [...new Set(rows.map((row) => row.userId))];
+  await Promise.all(userIds.map((userId) => {
+    const logId = logIdsByUser.get(userId);
+    if (!logId) return Promise.resolve();
+    if (delivered.has(userId)) {
+      return supabase.from('push_notification_logs')
+        .update({ status: 'sent', success: true, error: null, sent_at: new Date().toISOString() })
+        .eq('id', logId).then(() => undefined);
+    }
+    const error = noLongerWanted
+      ? `Expo push HTTP ${lastStatus}: non rimandata, notifica non più attuale`
+      : rejected.get(userId) || `Expo push HTTP ${lastStatus} (${attempts} tentativi)`;
+    return supabase.from('push_notification_logs')
+      .update({ status: rejected.has(userId) && !noLongerWanted ? 'in_app_only' : 'push_error', success: false, error })
+      .eq('id', logId).then(() => undefined);
+  }));
+}
+// --- fine nuovo tentativo automatico ---
+
 // Il client indica solo COSA è successo (tipo + id di riferimento).
 // Titolo, testo, destinatari e dati della notifica vengono ricostruiti qui dal database,
 // così nessun utente può inviare testi arbitrari o notificare persone con cui non ha un legame reale.
@@ -678,49 +793,91 @@ Deno.serve(async (request) => {
     return jsonResponse({ ok: true, sent: 0, users: matchingUserIds.length, inAppRegistered: matchingUserIds.length, reason: noPushReason });
   }
 
-  const expoResponse = await fetch('https://exp.host/--/api/v2/push/send', {
-    method: 'POST',
-    headers: {
-      Accept: 'application/json',
-      'Accept-encoding': 'gzip, deflate',
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify(messageRows.map((row) => row.message)),
-  });
+  // Expo accetta al massimo 100 messaggi per richiesta e rifiuta (HTTP 400) un invio che mescola
+  // token di progetti Expo diversi. Inviamo quindi a blocchi da 100 e, se serve, separiamo per progetto.
+  const EXPO_CHUNK_SIZE = 100;
+  type MessageRow = typeof messageRows[number];
+  type SendOutcome = { row: MessageRow; ticket: Row | null; httpError: string | null; httpStatus?: number };
+  const outcomes: SendOutcome[] = [];
 
-  const expoResult = await expoResponse.json().catch(() => null);
-
-  if (!expoResponse.ok) {
-    await Promise.all(
-      matchingUserIds.map((userId) => {
-        const logId = logIdsByUser.get(userId);
-        if (!logId) return Promise.resolve();
-        return supabase
-          .from('push_notification_logs')
-          .update({ status: 'push_error', success: false, error: `Expo push HTTP ${expoResponse.status}` })
-          .eq('id', logId)
-          .then(() => undefined);
-      })
-    );
-
-    return jsonResponse({ error: `Expo push error ${expoResponse.status}`, inAppRegistered: matchingUserIds.length }, 502);
+  async function postToExpo(rows: MessageRow[]) {
+    try {
+      const response = await fetch('https://exp.host/--/api/v2/push/send', {
+        method: 'POST',
+        headers: {
+          Accept: 'application/json',
+          'Accept-encoding': 'gzip, deflate',
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(rows.map((row) => row.message)),
+      });
+      const json = await response.json().catch(() => null);
+      return { ok: response.ok, status: response.status, json };
+    } catch (error) {
+      return { ok: false, status: 0, json: { errors: [{ code: 'NETWORK', message: String(error) }] } };
+    }
   }
 
-  const tickets = Array.isArray(expoResult?.data) ? expoResult.data : [];
+  async function sendRows(rows: MessageRow[], depth = 0): Promise<void> {
+    for (let start = 0; start < rows.length; start += EXPO_CHUNK_SIZE) {
+      const chunk = rows.slice(start, start + EXPO_CHUNK_SIZE);
+      const result = await postToExpo(chunk);
+
+      if (result.ok) {
+        const tickets = Array.isArray(result.json?.data) ? result.json.data : [];
+        chunk.forEach((row, index) => outcomes.push({ row, ticket: (tickets[index] || null) as Row | null, httpError: null }));
+        continue;
+      }
+
+      const firstError = Array.isArray(result.json?.errors) ? result.json.errors[0] : null;
+      const errorCode = String(firstError?.code || '');
+      console.error('Expo push rifiutata:', result.status, JSON.stringify(result.json || null).slice(0, 800));
+
+      // Token di progetti diversi: Expo restituisce in details i token raggruppati per progetto.
+      if (errorCode === 'PUSH_TOO_MANY_EXPERIENCE_IDS' && depth === 0 && firstError?.details && typeof firstError.details === 'object') {
+        const handled = new Set<string>();
+        for (const groupTokens of Object.values(firstError.details as Record<string, unknown>)) {
+          const tokenSet = new Set((Array.isArray(groupTokens) ? groupTokens : []).map(String));
+          const groupRows = chunk.filter((row) => tokenSet.has(row.token));
+          groupRows.forEach((row) => handled.add(row.token));
+          if (groupRows.length > 0) await sendRows(groupRows, depth + 1);
+        }
+        chunk
+          .filter((row) => !handled.has(row.token))
+          .forEach((row) => outcomes.push({ row, ticket: null, httpError: `Expo push HTTP ${result.status} ${errorCode}` }));
+        continue;
+      }
+
+      const detail = `Expo push HTTP ${result.status}${errorCode ? ` ${errorCode}` : ''}`;
+      chunk.forEach((row) => outcomes.push({ row, ticket: null, httpError: detail, httpStatus: result.status }));
+    }
+  }
+
+  await sendRows(messageRows);
+
   const successfulUsers = new Set<string>();
   const failedUsers = new Map<string, string>();
+  const httpFailedUsers = new Map<string, string>();
+  const temporaryFailures: { row: MessageRow; status: number }[] = [];
+  let sentCount = 0;
 
-  messageRows.forEach((row, index) => {
-    const ticket = tickets[index];
+  outcomes.forEach(({ row, ticket, httpError, httpStatus }) => {
+    if (httpError) {
+      httpFailedUsers.set(row.userId, httpError);
+      if (httpStatus && isTemporaryExpoFailure(httpStatus)) temporaryFailures.push({ row, status: httpStatus });
+      return;
+    }
     if (!ticket || ticket.status === 'ok') {
       successfulUsers.add(row.userId);
+      sentCount += 1;
       return;
     }
 
-    const detail = String(ticket?.details?.error || ticket?.message || 'Push rifiutata da Expo');
+    const details = (ticket.details || {}) as Row;
+    const detail = String(details.error || ticket.message || 'Push rifiutata da Expo');
     failedUsers.set(row.userId, detail);
 
-    if (ticket?.details?.error === 'DeviceNotRegistered') {
+    if (details.error === 'DeviceNotRegistered') {
       void supabase.from('push_tokens').update({ is_active: false }).eq('expo_push_token', row.token);
     }
   });
@@ -738,7 +895,16 @@ Deno.serve(async (request) => {
           .then(() => undefined);
       }
 
-      const error = failedUsers.get(userId) || 'Nessun push token valido per questo utente.';
+      const httpError = httpFailedUsers.get(userId);
+      if (httpError && !failedUsers.has(userId)) {
+        return supabase
+          .from('push_notification_logs')
+          .update({ status: 'push_error', success: false, error: httpError })
+          .eq('id', logId)
+          .then(() => undefined);
+      }
+
+      const error = failedUsers.get(userId) || httpError || 'Nessun push token valido per questo utente.';
       return supabase
         .from('push_notification_logs')
         .update({ status: 'in_app_only', success: false, error })
@@ -747,9 +913,35 @@ Deno.serve(async (request) => {
     })
   );
 
+  // Expo momentaneamente fuori uso: si riprova dopo la risposta, solo per chi non ha ricevuto nulla.
+  const retryRows = temporaryFailures
+    .filter(({ row }) => !successfulUsers.has(row.userId) && !failedUsers.has(row.userId))
+    .map(({ row }) => row);
+  let retrying = 0;
+  if (retryRows.length > 0) {
+    const firstStatus = temporaryFailures[0].status;
+    const stillWanted = async () => {
+      // Un evento annullato o un Flash scaduto non deve arrivare in ritardo.
+      if (type === 'experience_cancelled' || !activityId) return true;
+      const { activity } = await loadActivity(activityId);
+      if (!activity || activityIsCancelled(activity)) return false;
+      const expiresAt = Date.parse(String(activity.expires_at || ''));
+      if (Number.isFinite(expiresAt) && expiresAt <= Date.now()) return false;
+      return true;
+    };
+    if (runAfterResponse(retryExpoPushLater(supabase, retryRows, logIdsByUser, firstStatus, stillWanted))) {
+      retrying = new Set(retryRows.map((row) => row.userId)).size;
+    }
+  }
+
+  if (sentCount === 0 && httpFailedUsers.size > 0 && retrying === 0) {
+    return jsonResponse({ error: 'Expo push error', inAppRegistered: matchingUserIds.length }, 502);
+  }
+
   return jsonResponse({
     ok: true,
-    sent: messageRows.length,
+    sent: sentCount,
+    retrying,
     users: matchingUserIds.length,
     inAppRegistered: matchingUserIds.length,
     radiusKm: type === 'new_experience' ? NEARBY_EXPERIENCE_RADIUS_KM : undefined,

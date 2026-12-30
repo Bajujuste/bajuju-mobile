@@ -18,6 +18,7 @@ import {
 } from '../../lib/walkTogether';
 import { BAJUJU_COLORS, BAJUJU_FONTS } from '../../theme/bajujuTheme';
 import { toUsableCoordinates } from '../../utils/bajujuDeviceLocation';
+import { BajujuAvatarImage } from '../profile/BajujuAvatarImage';
 
 // "Vediamoci in cammino" nella pagina evento.
 // Solo con l'app aperta: mentre la pagina è visibile la posizione si aggiorna ogni 15 secondi.
@@ -287,7 +288,7 @@ export function BajujuWalkTogetherCard({ activityId, currentUserId, getPerson }:
               return (
                 <View key={item.userId} style={styles.personRow}>
                   {person.photo ? (
-                    <Image source={{ uri: person.photo }} style={styles.avatar} />
+                    <BajujuAvatarImage uri={person.photo} style={styles.avatar} />
                   ) : (
                     <View style={[styles.avatar, styles.avatarEmpty]}>
                       <Ionicons name="person" size={16} color={BAJUJU_COLORS.muted} />

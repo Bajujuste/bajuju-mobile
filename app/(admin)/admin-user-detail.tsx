@@ -31,6 +31,7 @@ import {
 import { KeyboardAwareScrollView } from '../../src/components/KeyboardAwareScrollView';
 import { BajujuBackButton } from '../../src/components/navigation/BajujuBackButton';
 import { BajujuPhotoViewer } from '../../src/components/chat/BajujuPhotoViewer';
+import { BajujuAvatarImage } from '../../src/components/profile/BajujuAvatarImage';
 
 type LooseRow = Record<string, any>;
 
@@ -823,7 +824,7 @@ export default function AdminUserDetailScreen() {
                   accessibilityRole="button"
                   accessibilityLabel="Apri foto profilo a tutto schermo"
                 >
-                  <Image source={{ uri: photoUrl }} style={styles.profilePhoto} resizeMode="cover" />
+                  <BajujuAvatarImage uri={photoUrl} thumbWidth={600} style={styles.profilePhoto} resizeMode="cover" />
                 </Pressable>
               ) : (
                 <View style={styles.profilePhotoPlaceholder}>

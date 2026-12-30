@@ -15,6 +15,7 @@ import {
 import { supabase } from '../../src/lib/supabase';
 import { BAJUJU_COLORS, BAJUJU_FONTS, BAJUJU_SHADOW } from '../../src/theme/bajujuTheme';
 import { BajujuBackButton } from '../../src/components/navigation/BajujuBackButton';
+import { BajujuAvatarImage } from '../../src/components/profile/BajujuAvatarImage';
 
 type ThreadRow = {
   id: string;
@@ -205,7 +206,7 @@ export default function AdminSupportInboxScreen() {
                 })}
               >
                 {profile?.avatar_url ? (
-                  <Image source={{ uri: profile.avatar_url }} style={styles.avatar} resizeMode="cover" />
+                  <BajujuAvatarImage uri={profile.avatar_url} style={styles.avatar} resizeMode="cover" />
                 ) : (
                   <View style={styles.avatarFallback}>
                     <Text style={styles.avatarFallbackText}>💬</Text>

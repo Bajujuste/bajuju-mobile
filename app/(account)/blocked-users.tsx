@@ -15,6 +15,7 @@ import {
 import { supabase } from '../../src/lib/supabase';
 import { BajujuProfileButton } from '../../src/components/navigation/BajujuProfileButton';
 import { BajujuBackButton } from '../../src/components/navigation/BajujuBackButton';
+import { BajujuAvatarImage } from '../../src/components/profile/BajujuAvatarImage';
 
 type BlockedUser = {
   user_id: string;
@@ -103,7 +104,7 @@ export default function BlockedUsersScreen() {
           items.map((item) => (
             <View key={item.user_id} style={styles.card}>
               {item.avatar_url ? (
-                <Image source={{ uri: item.avatar_url }} style={styles.avatar} />
+                <BajujuAvatarImage uri={item.avatar_url} style={styles.avatar} />
               ) : (
                 <View style={styles.avatarFallback}>
                   <Text style={styles.avatarFallbackText}>👤</Text>

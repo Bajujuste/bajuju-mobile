@@ -41,6 +41,7 @@ import {
   confirmSuspendUser,
   isProfileSuspended,
 } from '../../src/utils/adminUserActions';
+import { BajujuAvatarImage } from '../../src/components/profile/BajujuAvatarImage';
 
 const bajujuLogo = require('../../assets/brand/bajuju-logo.png');
 
@@ -759,7 +760,7 @@ export default function UserProfileScreen() {
                 accessibilityRole="imagebutton"
                 accessibilityLabel="Ingrandisci foto profilo"
               >
-                <Image source={photo ? { uri: photo } : bajujuLogo} style={styles.photo} resizeMode="cover" />
+                {photo ? <BajujuAvatarImage uri={photo} thumbWidth={600} style={styles.photo} resizeMode="cover" /> : <Image source={bajujuLogo} style={styles.photo} resizeMode="cover" />}
               </Pressable>
             </BajujuAdminRing>
 

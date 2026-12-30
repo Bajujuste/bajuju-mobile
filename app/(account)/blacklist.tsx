@@ -17,6 +17,7 @@ import { supabase } from '../../src/lib/supabase';
 import { BajujuProfileButton } from '../../src/components/navigation/BajujuProfileButton';
 import { BajujuBackButton } from '../../src/components/navigation/BajujuBackButton';
 import { loadBajujuBlacklist, removeFromBajujuBlacklist } from '../../src/hooks/useBajujuBlacklist';
+import { BajujuAvatarImage } from '../../src/components/profile/BajujuAvatarImage';
 
 type BlacklistUser = {
   id: string;
@@ -110,7 +111,7 @@ export default function BlacklistScreen() {
               >
                 <View style={styles.avatarRing}>
                   {item.avatar_url ? (
-                    <Image source={{ uri: item.avatar_url }} style={styles.avatar} />
+                    <BajujuAvatarImage uri={item.avatar_url} style={styles.avatar} />
                   ) : (
                     <View style={[styles.avatar, styles.avatarFallback]}>
                       <Text style={styles.avatarFallbackText}>👤</Text>

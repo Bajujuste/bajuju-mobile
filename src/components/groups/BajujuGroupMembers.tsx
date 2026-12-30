@@ -16,6 +16,7 @@ import {
 import { GroupJoinRequest } from '../../lib/bajujuGroups';
 import { BAJUJU_COLORS, BAJUJU_FONTS } from '../../theme/bajujuTheme';
 import { GroupTheme, needsOutline } from '../../utils/groupColors';
+import { BajujuAvatarImage } from '../profile/BajujuAvatarImage';
 
 type Props = {
   groupId: string;
@@ -38,7 +39,7 @@ function MemberAvatar({ name, url, isAdmin, userId, onPress }: { name: string | 
     <BajujuAdminRing size={48} isAdmin={isAdmin} userId={userId}>
       <Pressable style={styles.avatar} disabled={!url} onPress={onPress}>
         {url ? (
-          <Image source={{ uri: url }} style={styles.avatarImage} resizeMode="cover" />
+          <BajujuAvatarImage uri={url} style={styles.avatarImage} resizeMode="cover" />
         ) : (
           <Text style={styles.avatarText}>{String(name || '?').slice(0, 1).toUpperCase()}</Text>
         )}

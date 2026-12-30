@@ -41,6 +41,7 @@ import {
 } from '../../lib/bajujuGroupBoard';
 import { BAJUJU_COLORS, BAJUJU_FONTS } from '../../theme/bajujuTheme';
 import { GroupTheme, needsOutline } from '../../utils/groupColors';
+import { BajujuAvatarImage } from '../profile/BajujuAvatarImage';
 
 type Props = {
   groupId: string;
@@ -63,7 +64,7 @@ function Avatar({ name, url, size = 38 }: { name: string | null; url: string | n
   return (
     <View style={[styles.avatar, { width: size, height: size, borderRadius: size / 2 }]}>
       {url ? (
-        <Image source={{ uri: url }} style={styles.avatarImage} resizeMode="cover" />
+        <BajujuAvatarImage uri={url} style={styles.avatarImage} resizeMode="cover" />
       ) : (
         <Text style={styles.avatarText}>{String(name || '?').slice(0, 1).toUpperCase()}</Text>
       )}

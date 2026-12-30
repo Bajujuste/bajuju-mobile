@@ -17,6 +17,7 @@ import { ITALIAN_MUNICIPALITIES_BY_PROVINCE } from '../../src/data/italianMunici
 import { KeyboardAwareScrollView } from '../../src/components/KeyboardAwareScrollView';
 import { BajujuBackButton } from '../../src/components/navigation/BajujuBackButton';
 import { buildMeetingPlace } from '../../src/utils/meetingPlace';
+import { BajujuAvatarImage } from '../../src/components/profile/BajujuAvatarImage';
 
 const bajujuLogo = require('../../assets/brand/bajuju-logo.png');
 
@@ -1876,7 +1877,7 @@ export default function FlashScreen({ forcedSection }: FlashScreenProps = {}) {
                     <View key={`available-user-${firstText(row, ['id'], String(index))}`} style={styles.availablePersonCard}>
                       <View style={styles.availablePhotoBox}>
                         {photo ? (
-                          <Image source={{ uri: photo }} style={styles.availablePhoto} resizeMode="cover" />
+                          <BajujuAvatarImage uri={photo} style={styles.availablePhoto} resizeMode="cover" />
                         ) : (
                           <Image source={bajujuLogo} style={styles.availablePhotoFallback} resizeMode="contain" />
                         )}

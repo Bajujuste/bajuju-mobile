@@ -31,6 +31,7 @@ import { PendingRequestsBadge } from '../common/PendingRequestsBadge';
 import { useMyPendingJoinRequests } from '../../hooks/useMyPendingJoinRequests';
 import { PROMO_GOLD, PROMO_LABEL } from '../../lib/promotedEvents';
 import { PosterCard } from '../events/PosterCard';
+import { BajujuAvatarImage } from '../profile/BajujuAvatarImage';
 
 // Contorno oro del titolo "Eventi premium": copie dorate spostate tutto intorno al testo.
 const GOLD_OUTLINE: Array<[number, number]> = [[-1.6, 0], [1.6, 0], [0, -1.6], [0, 1.6], [-1.2, -1.2], [1.2, -1.2], [-1.2, 1.2], [1.2, 1.2]];
@@ -250,7 +251,7 @@ export function BajujuHomeView({
               style={({ pressed }) => [styles.profileButton, pressed && styles.pressed]}
             >
               {profilePhotoUrl ? (
-                <Image source={{ uri: profilePhotoUrl }} resizeMode="cover" style={styles.profilePhoto} />
+                <BajujuAvatarImage uri={profilePhotoUrl} resizeMode="cover" style={styles.profilePhoto} />
               ) : (
                 <BajujuIcon name="person" size={22} color={COLORS.pink} />
               )}

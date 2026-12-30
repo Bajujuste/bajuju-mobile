@@ -6,6 +6,7 @@ import { supabase } from '../../lib/supabase';
 
 import type { BajujuReactionSummary } from '../../hooks/useBajujuMessageReactions';
 import { BAJUJU_COLORS, BAJUJU_FONTS } from '../../theme/bajujuTheme';
+import { BajujuAvatarImage } from '../profile/BajujuAvatarImage';
 
 export const BAJUJU_REACTION_EMOJIS = ['👍', '❤️', '😂', '😮', '😢', '🙏', '🔥', '🎉'];
 
@@ -149,7 +150,7 @@ function BajujuReactionWhoModal({
                   accessibilityLabel={`${name || 'Utente'} ha reagito con ${row.emoji}`}
                 >
                   {photo ? (
-                    <Image source={{ uri: photo }} style={styles.whoAvatar} />
+                    <BajujuAvatarImage uri={photo} style={styles.whoAvatar} />
                   ) : (
                     <View style={[styles.whoAvatar, styles.whoAvatarEmpty]}>
                       <Text style={styles.whoInitial}>{(name || '?').charAt(0).toUpperCase()}</Text>

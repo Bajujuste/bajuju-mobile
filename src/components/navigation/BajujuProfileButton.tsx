@@ -7,6 +7,7 @@ import { supabase } from '../../lib/supabase';
 import { BAJUJU_COLORS } from '../../theme/bajujuTheme';
 import { BajujuIcon } from '../icons/BajujuIcon';
 import { BajujuAdminRing } from '../profile/BajujuAdminRing';
+import { BajujuAvatarImage } from '../profile/BajujuAvatarImage';
 
 // Foto condivisa tra tutte le schermate: il pallino compare subito senza aspettare la query.
 let cachedPhotoUrl = '';
@@ -96,7 +97,7 @@ export function BajujuProfileButton({ size = 42, style }: BajujuProfileButtonPro
         ]}
       >
         {photoUrl ? (
-          <Image source={{ uri: photoUrl }} resizeMode="cover" style={styles.photo} />
+          <BajujuAvatarImage uri={photoUrl} resizeMode="cover" style={styles.photo} />
         ) : (
           <BajujuIcon name="person" size={Math.round(photoSize * 0.5)} color={BAJUJU_COLORS.pink} />
         )}

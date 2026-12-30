@@ -64,6 +64,7 @@ import { effectiveAdminAsync } from '../../src/lib/adminViewMode';
 import { savePendingEventLink } from '../../src/lib/pendingEventLink';
 import { loadEventGroupNames } from '../../src/lib/eventCards';
 import { meetingPlaceOneLine, splitMeetingPlace } from '../../src/utils/meetingPlace';
+import { BajujuAvatarImage } from '../../src/components/profile/BajujuAvatarImage';
 
 const bajujuLogo = require('../../assets/brand/bajuju-logo.png');
 
@@ -1775,8 +1776,9 @@ export default function ExperienceDetailScreen() {
         onPress={() => openParticipantProfile(userId)}
       >
         <BajujuAdminRing size={44} isAdmin={adminIds.has(userId)} userId={userId}>
-          <Image
-            source={photo ? { uri: photo } : bajujuLogo}
+          <BajujuAvatarImage
+            uri={photo}
+            fallback={bajujuLogo}
             style={[styles.participantPhoto, isCreator && styles.participantPhotoOrganizer]}
             resizeMode="cover"
           />
@@ -2074,8 +2076,9 @@ export default function ExperienceDetailScreen() {
                               userId={userId}
                               style={[index > 0 && styles.stackAvatarOverlap, isAdminUser && styles.stackAvatarAdmin]}
                             >
-                              <Image
-                                source={photo ? { uri: photo } : bajujuLogo}
+                              <BajujuAvatarImage
+                                uri={photo}
+                                fallback={bajujuLogo}
                                 style={[
                                   styles.stackAvatar,
                                   userId === creatorId && styles.stackAvatarOrganizer,
@@ -2143,8 +2146,9 @@ export default function ExperienceDetailScreen() {
                                 }}
                               >
                                 <BajujuAdminRing size={44} isAdmin={adminIds.has(requestUserId)} userId={requestUserId}>
-                                  <Image
-                                    source={avatarUrl ? { uri: avatarUrl } : bajujuLogo}
+                                  <BajujuAvatarImage
+                                    uri={avatarUrl}
+                                    fallback={bajujuLogo}
                                     style={styles.requestAvatar}
                                     resizeMode="cover"
                                   />
@@ -2232,8 +2236,9 @@ export default function ExperienceDetailScreen() {
                             >
                               <Pressable onPress={openProfile}>
                                 <BajujuAdminRing size={44} isAdmin={adminIds.has(entryUserId)} userId={entryUserId}>
-                                  <Image
-                                    source={avatarUrl ? { uri: avatarUrl } : bajujuLogo}
+                                  <BajujuAvatarImage
+                                    uri={avatarUrl}
+                                    fallback={bajujuLogo}
                                     style={styles.requestAvatar}
                                     resizeMode="cover"
                                   />

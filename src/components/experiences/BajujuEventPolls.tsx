@@ -301,7 +301,10 @@ export function BajujuEventPolls({ activityId, currentUserId, canSeePolls, canCr
             })}
 
             <Text style={styles.pollMeta}>
-              {`${poll.total_votes} ${poll.total_votes === 1 ? 'voto' : 'voti'} · ${closed ? 'chiuso' : 'aperto'}`}
+              {/* Il numero dei voti lo vede solo chi può gestire il sondaggio (creatore, gestori, admin). */}
+              {poll.can_manage
+                ? `${poll.total_votes} ${poll.total_votes === 1 ? 'voto' : 'voti'} · ${closed ? 'chiuso' : 'aperto'}`
+                : closed ? 'Chiuso' : 'Aperto'}
             </Text>
             {poll.can_manage && poll.total_votes > 0 ? (
               <Pressable onPress={() => toggleVoters(poll.id)} hitSlop={8} accessibilityRole="button">

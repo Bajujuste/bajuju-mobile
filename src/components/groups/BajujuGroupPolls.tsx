@@ -242,7 +242,10 @@ export const BajujuGroupPolls = forwardRef<BajujuGroupPollsHandle, Props>(functi
             })}
 
             <Text style={styles.pollMeta}>
-              {`${poll.total_votes} ${poll.total_votes === 1 ? 'voto' : 'voti'} · ${closed ? 'chiuso' : 'aperto'}`}
+              {/* Il numero dei voti lo vede solo chi può gestire il sondaggio (creatore, gestori, admin). */}
+              {poll.can_manage
+                ? `${poll.total_votes} ${poll.total_votes === 1 ? 'voto' : 'voti'} · ${closed ? 'chiuso' : 'aperto'}`
+                : closed ? 'Chiuso' : 'Aperto'}
             </Text>
           </View>
         );

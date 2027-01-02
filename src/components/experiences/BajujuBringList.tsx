@@ -116,6 +116,7 @@ export function BajujuBringList({ activityId, currentUserId, refreshKey = 0 }: P
     return (
       <View style={styles.card}>
         <Text style={styles.eyebrow}>🛒 LISTA DELLA SPESA</Text>
+        <Text style={styles.subtitle}>Qui mettiamo chi porta cosa</Text>
         <Text style={styles.text}>Vuoi attivare la lista della spesa? Ognuno scrive cosa porta alla cena.</Text>
         <Pressable
           style={[styles.primaryButton, busy && styles.disabled]}
@@ -139,6 +140,7 @@ export function BajujuBringList({ activityId, currentUserId, refreshKey = 0 }: P
           </Pressable>
         ) : null}
       </View>
+      <Text style={styles.subtitle}>Qui mettiamo chi porta cosa</Text>
 
       {groups.length === 0 ? (
         <Text style={styles.empty}>Ancora nessuno ha scritto cosa porta.</Text>
@@ -199,7 +201,8 @@ export function BajujuBringList({ activityId, currentUserId, refreshKey = 0 }: P
 }
 
 const styles = StyleSheet.create({
-  card: { marginTop: 14, padding: 15, borderRadius: 22, borderWidth: 1, borderColor: BAJUJU_COLORS.line, backgroundColor: '#fff' },
+  card: { marginTop: 14, padding: 15, borderRadius: 22, borderWidth: 3, borderColor: BAJUJU_COLORS.brightPink, backgroundColor: '#fff' },
+  subtitle: { marginTop: 4, color: BAJUJU_COLORS.plum, fontFamily: BAJUJU_FONTS.bold, fontSize: 16 },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   eyebrow: { color: BAJUJU_COLORS.brightPink, fontFamily: BAJUJU_FONTS.bold, fontSize: 11, letterSpacing: 0.8 },
   text: { marginTop: 6, color: BAJUJU_COLORS.plum, fontFamily: BAJUJU_FONTS.medium, fontSize: 14, lineHeight: 20 },

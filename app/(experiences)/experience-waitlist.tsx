@@ -82,7 +82,7 @@ export default function ExperienceWaitlistScreen() {
 
       const activityResult = await supabase
         .from('activities')
-        .select('id,creator_id,title,city,province,activity_date,activity_time,max_participants')
+        .select('id,creator_id,title,city,province,activity_date,activity_time,max_participants,external_guests')
         .eq('id', activityId)
         .single();
 
@@ -109,7 +109,7 @@ export default function ExperienceWaitlistScreen() {
         if (status !== 'annullato' && row.user_id) activeUsers.add(String(row.user_id));
       });
 
-      setParticipantCount(activeUsers.size);
+      setParticipantCount(activeUsers.size + Math.max(Number((loadedActivity as any).external_guests || 0), 0));
       setAlreadyParticipant(activeUsers.has(userId));
 
       const waitlistResult = await supabase.rpc('get_my_activity_waitlist' as any, {

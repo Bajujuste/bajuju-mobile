@@ -164,7 +164,7 @@ export default function AllEventsScreen() {
 
       const today = new Date().toISOString().slice(0, 10);
       const result = await supabase.from('activities')
-        .select('id,creator_id,title,category,city,province,activity_date,activity_time,max_participants,photo_url,deleted_at,status,latitude,longitude,is_flash,location_owner_id')
+        .select('id,creator_id,title,category,city,province,activity_date,activity_time,max_participants,photo_url,deleted_at,status,latitude,longitude,is_flash,location_owner_id,external_guests')
         .neq('is_flash', true)
         .gte('activity_date', today)
         .order('activity_date', { ascending: true })
@@ -202,7 +202,10 @@ export default function AllEventsScreen() {
       }
 
       const counts: Record<string, number> = {};
-      Object.entries(countSets).forEach(([id, users]) => { counts[id] = users.size; });
+      // Gli utenti esterni (senza Bajuju) aggiunti dall'organizzatore contano come partecipanti.
+      const externalById: Record<string, number> = {};
+      clean.forEach((row: any) => { externalById[String(row.id || '')] = Math.max(Number(row.external_guests || 0), 0); });
+      Object.entries(countSets).forEach(([id, users]) => { counts[id] = users.size + (externalById[id] || 0); });
       setParticipantCounts(counts);
     } catch (error: unknown) {
       setErrorMessage(error instanceof Error ? error.message : 'Non sono riuscito a caricare gli eventi.');

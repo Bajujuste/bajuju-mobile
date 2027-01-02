@@ -88,6 +88,8 @@ type ActivityRow = {
   description?: string | null;
   meeting_place?: string | null;
   max_participants?: number | null;
+  // Persone senza Bajuju aggiunte dall'organizzatore: occupano posti come i partecipanti.
+  external_guests?: number | null;
   join_approval_required?: boolean | null;
   min_age?: number | null;
   max_age?: number | null;
@@ -391,6 +393,9 @@ export default function ExperienceDetailScreen() {
   const [activeTab, setActiveTab] = useState<'chat' | 'gallery'>('chat');
   const [descriptionExpanded, setDescriptionExpanded] = useState(false);
   const [participantsOpen, setParticipantsOpen] = useState(false);
+  const [externalGuestsOpen, setExternalGuestsOpen] = useState(false);
+  const [externalGuestsDraft, setExternalGuestsDraft] = useState(0);
+  const [savingExternalGuests, setSavingExternalGuests] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [chatFocused, setChatFocused] = useState(false);
 
@@ -469,7 +474,9 @@ export default function ExperienceDetailScreen() {
   const hideParticipantCount = promotedRestricted && !canEditExperience;
   const canManageJoinRequests = isOrganizer || isCurrentUserAdmin;
 
-  const participantCount = displayedParticipants.length;
+  // Utenti esterni (senza Bajuju) aggiunti dall'organizzatore: contano nel numero e nei posti.
+  const externalGuests = Math.max(Number(experience?.external_guests || 0), 0);
+  const participantCount = displayedParticipants.length + externalGuests;
   // Età media dei partecipanti (organizzatore compreso): conta solo chi ha l'età nel profilo.
   const averageAge = useMemo(() => {
     const ages = displayedParticipants
@@ -1761,6 +1768,66 @@ export default function ExperienceDetailScreen() {
       ]
     : [];
 
+  function openExternalGuests() {
+    setExternalGuestsDraft(externalGuests);
+    setParticipantsOpen(false);
+    setExternalGuestsOpen(true);
+  }
+
+  async function saveExternalGuests() {
+    if (!experienceId || !canEditExperience || savingExternalGuests) return;
+    setSavingExternalGuests(true);
+    try {
+      const result = await supabase.rpc('set_activity_external_guests' as any, {
+        p_activity_id: experienceId,
+        p_count: externalGuestsDraft,
+      });
+      if (result.error) throw result.error;
+      const data = (result.data || {}) as any;
+      if (!data?.ok) {
+        if (data?.reason === 'NOT_ENOUGH_SPOTS') {
+          const free = Number(data?.freeSpots || 0);
+          Alert.alert(
+            'Posti non sufficienti',
+            free === 0
+              ? 'L’evento è pieno. Aumenta i posti da Modifica evento per aggiungere utenti esterni.'
+              : `Ci sono solo ${free} ${free === 1 ? 'posto libero' : 'posti liberi'}. Aumenta i posti da Modifica evento per aggiungerne di più.`
+          );
+        } else {
+          Alert.alert('Non riuscito', 'Non è stato possibile salvare gli utenti esterni. Riprova.');
+        }
+        return;
+      }
+      setExperience((current) => (current ? ({ ...current, external_guests: externalGuestsDraft } as ActivityRow) : current));
+      setExternalGuestsOpen(false);
+    } catch {
+      Alert.alert('Non riuscito', 'Non è stato possibile salvare gli utenti esterni. Riprova.');
+    } finally {
+      setSavingExternalGuests(false);
+    }
+  }
+
+  const renderExternalGuestsRow = () =>
+    externalGuests > 0 ? (
+      <Pressable
+        key="external-guests"
+        style={styles.participantRow}
+        disabled={!canEditExperience}
+        onPress={openExternalGuests}
+      >
+        <View style={[styles.participantPhoto, styles.externalGuestsIcon]}>
+          <Ionicons name="people-outline" size={22} color={BAJUJU_COLORS.plum} />
+        </View>
+        <View style={styles.participantInfo}>
+          <Text style={styles.participantName} numberOfLines={1}>
+            {externalGuests === 1 ? '1 utente esterno' : `${externalGuests} utenti esterni`}
+          </Text>
+          <Text style={[styles.participantRoleBadge, styles.normalRoleBadge]}>Senza Bajuju</Text>
+        </View>
+        {canEditExperience ? <Text style={styles.peopleLink}>Modifica</Text> : null}
+      </Pressable>
+    ) : null;
+
   const renderParticipantRow = (participant: ParticipantRow, index: number) => {
     const userId = String(participant.user_id || '');
     const isCreator = userId === creatorId;
@@ -2103,11 +2170,25 @@ export default function ExperienceDetailScreen() {
                           ? `Organizza ${organizerName}`
                           : 'Guarda chi partecipa'}
                     </Text>
+                    {externalGuests > 0 && !hideParticipantCount ? (
+                      <Text style={styles.peopleMeta}>
+                        {externalGuests === 1 ? 'di cui 1 utente esterno' : `di cui ${externalGuests} utenti esterni`}
+                      </Text>
+                    ) : null}
                     {averageAge !== null && !hideParticipantCount ? (
                       <Text style={styles.peopleMeta}>Età media {averageAge} anni</Text>
                     ) : null}
                   </View>
                 </Pressable>
+
+                {canEditExperience && !hideParticipantCount ? (
+                  <Pressable style={styles.externalGuestsButton} onPress={openExternalGuests}>
+                    <Ionicons name="person-add-outline" size={18} color={BAJUJU_COLORS.pink} />
+                    <Text style={styles.externalGuestsButtonText}>
+                      {externalGuests > 0 ? 'Modifica utenti esterni' : 'Aggiungi utenti esterni'}
+                    </Text>
+                  </Pressable>
+                ) : null}
 
                 {canManageJoinRequests && joinRequests.length > 0 ? (
                   <View style={styles.requestsCard}>
@@ -2788,7 +2869,50 @@ export default function ExperienceDetailScreen() {
           )}
           <ScrollView style={styles.sheetScroll} contentContainerStyle={styles.participantsList}>
             {displayedParticipants.map(renderParticipantRow)}
+            {hideParticipantCount ? null : renderExternalGuestsRow()}
           </ScrollView>
+        </View>
+      </Modal>
+
+      <Modal visible={externalGuestsOpen} transparent animationType="slide" onRequestClose={() => setExternalGuestsOpen(false)}>
+        <Pressable style={styles.sheetBackdrop} onPress={() => setExternalGuestsOpen(false)} />
+        <View style={styles.sheet}>
+          <View style={styles.sheetHandle} />
+          <Text style={styles.sheetTitle}>Utenti esterni</Text>
+          <Text style={styles.sheetSubtitle}>
+            Persone che vengono all’evento ma non sono ancora su Bajuju. Occupano un posto e si vedono tra i partecipanti.
+          </Text>
+          <View style={styles.externalGuestsStepper}>
+            <Pressable
+              style={[styles.externalGuestsStepButton, externalGuestsDraft <= 0 && styles.buttonDisabled]}
+              disabled={externalGuestsDraft <= 0}
+              onPress={() => setExternalGuestsDraft((current) => Math.max(current - 1, 0))}
+              accessibilityLabel="Togli un utente esterno"
+            >
+              <Ionicons name="remove" size={26} color={BAJUJU_COLORS.pink} />
+            </Pressable>
+            <Text style={styles.externalGuestsValue}>{externalGuestsDraft}</Text>
+            <Pressable
+              style={[styles.externalGuestsStepButton, externalGuestsDraft >= 50 && styles.buttonDisabled]}
+              disabled={externalGuestsDraft >= 50}
+              onPress={() => setExternalGuestsDraft((current) => Math.min(current + 1, 50))}
+              accessibilityLabel="Aggiungi un utente esterno"
+            >
+              <Ionicons name="add" size={26} color={BAJUJU_COLORS.pink} />
+            </Pressable>
+          </View>
+          <View style={styles.externalGuestsActions}>
+            <Pressable style={styles.secondaryButton} onPress={() => setExternalGuestsOpen(false)}>
+              <Text style={styles.secondaryButtonText}>Annulla</Text>
+            </Pressable>
+            <Pressable
+              style={[styles.primaryButton, savingExternalGuests && styles.buttonDisabled]}
+              disabled={savingExternalGuests}
+              onPress={() => void saveExternalGuests()}
+            >
+              <Text style={styles.primaryButtonText}>{savingExternalGuests ? 'Salvataggio...' : 'Salva'}</Text>
+            </Pressable>
+          </View>
         </View>
       </Modal>
 
@@ -3702,6 +3826,57 @@ const styles = StyleSheet.create({
     backgroundColor: C.softPink,
     borderWidth: 2,
     borderColor: C.palePink,
+  },
+  externalGuestsIcon: {
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  externalGuestsButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    alignSelf: 'flex-start',
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: C.pink,
+    backgroundColor: C.white,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+  },
+  externalGuestsButtonText: {
+    fontFamily: F.semiBold,
+    fontSize: 14,
+    color: C.pink,
+  },
+  externalGuestsStepper: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 28,
+    paddingVertical: 18,
+  },
+  externalGuestsStepButton: {
+    width: 52,
+    height: 52,
+    borderRadius: 26,
+    borderWidth: 1,
+    borderColor: C.pink,
+    backgroundColor: C.white,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  externalGuestsValue: {
+    minWidth: 48,
+    textAlign: 'center',
+    fontFamily: F.bold,
+    fontSize: 32,
+    color: C.plum,
+  },
+  externalGuestsActions: {
+    flexDirection: 'row',
+    gap: 10,
+    paddingBottom: 8,
   },
   participantPhotoOrganizer: {
     borderColor: C.pink,

@@ -80,7 +80,8 @@
       "join_approval_required",
       "min_age",
       "max_age",
-      "location_owner_id"
+      "location_owner_id",
+      "external_guests"
     ],
     "groups": [
       "id",
@@ -565,6 +566,7 @@
     "get_group_polls",
     "get_activity_waitlist",
     "review_activity_waitlist",
+    "set_activity_external_guests",
     "get_my_activity_waitlist",
     "guard_flash_participant_insert",
     "guard_participant_block_conflict",

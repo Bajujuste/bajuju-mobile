@@ -254,7 +254,7 @@ export default function HomeScreen() {
         }
         const today = new Date().toISOString().slice(0, 10);
         const result = await supabase.from('activities')
-          .select('id,creator_id,location_owner_id,title,category,city,activity_date,activity_time,photo_url,latitude,longitude,status,created_at')
+          .select('id,creator_id,location_owner_id,title,category,city,activity_date,activity_time,photo_url,latitude,longitude,status,created_at,external_guests')
           .eq('is_flash', false).is('deleted_at', null).gte('activity_date', today)
           .order('activity_date', { ascending: true }).order('activity_time', { ascending: true }).limit(500);
         if (result.error) throw result.error;
@@ -288,10 +288,12 @@ export default function HomeScreen() {
         const organizerByEvent = await loadEventOrganizerNames((result.data || []).filter((row: any) => shownIds.has(String(row.id)))).catch(() => ({} as Record<string, string>));
         // Quante persone partecipano (organizzatore compreso), come in "Tutti gli eventi".
         const peopleByEvent: Record<string, Set<string>> = {};
+        const externalByEvent: Record<string, number> = {};
         (result.data || []).forEach((row: any) => {
           const id = String(row.id);
           if (!shownIds.has(id)) return;
           peopleByEvent[id] = new Set<string>();
+          externalByEvent[id] = Math.max(Number(row.external_guests || 0), 0);
           if (row.creator_id) peopleByEvent[id].add(String(row.creator_id));
         });
         if (shownIds.size > 0) {
@@ -308,7 +310,8 @@ export default function HomeScreen() {
         if (active) setNearbyExperiences(events.map((event) => ({
           ...event,
           organizerName: organizerByEvent[event.id],
-          participantCount: peopleByEvent[event.id] ? peopleByEvent[event.id].size : undefined,
+          // Gli utenti esterni (senza Bajuju) aggiunti dall'organizzatore contano come partecipanti.
+          participantCount: peopleByEvent[event.id] ? peopleByEvent[event.id].size + externalByEvent[event.id] : undefined,
         })));
       }
 

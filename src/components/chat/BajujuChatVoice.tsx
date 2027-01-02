@@ -6,6 +6,7 @@ import {
   CHAT_VOICE_MAX_MS,
   CHAT_VOICE_MIN_MS,
   CHAT_VOICE_RECORDING_OPTIONS,
+  canRecordChatVoice,
   formatVoiceDuration,
   getExpoAudio,
   setPlaybackAudioMode,
@@ -175,7 +176,7 @@ export function BajujuChatVoiceButton({
   const [open, setOpen] = useState(false);
   const [starting, setStarting] = useState(false);
 
-  if (!audio || !userId) return null;
+  if (!audio || !userId || !canRecordChatVoice()) return null;
 
   async function handlePress() {
     if (disabled || starting || open) return;

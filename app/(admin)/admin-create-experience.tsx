@@ -1,6 +1,5 @@
 import { router } from 'expo-router';
 import * as ImageManipulator from 'expo-image-manipulator';
-import * as ImagePicker from 'expo-image-picker';
 import { useBajujuPhotoPicker } from '../../src/components/useBajujuPhotoPicker';
 import React, { useState } from 'react';
 import {
@@ -133,17 +132,7 @@ export default function AdminCreateExperienceScreen() {
 
   async function handlePickPhoto() {
     try {
-      const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
-
-      if (!permission.granted) {
-        Alert.alert(
-          'Permesso necessario',
-          'Autorizza l’accesso alle immagini per scegliere la foto di presentazione.'
-        );
-        return;
-      }
-
-      const picked = await pickPhoto({ aspect: [16, 9], quality: 0.9, fitWhole: true });
+      const picked = await pickPhoto({ aspect: [16, 9], quality: 0.9, fitWhole: true, withCategoryCovers: true });
       if (!picked) return;
 
       const resized = await ImageManipulator.manipulateAsync(
